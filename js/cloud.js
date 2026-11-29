@@ -42,7 +42,7 @@ const startPresence=()=>{
     lastP=sig;lastT=Date.now();
     set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()}).catch(()=>{});
   }catch(_){}};
-  beat();hb=setInterval(beat,4000);
+  beat();hb=setInterval(beat,2000);
 };
 const stopPresence=()=>{if(hb)clearInterval(hb);hb=null;lastP='';if(U)F.remove(ref(db,'presence/'+U.key)).catch(()=>{})};
 const enter=()=>{C.on=true;C.name=S.name;setState('in',S.name);window.cloudApply&&cloudApply(S);startPresence()};
