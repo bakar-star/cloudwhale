@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloud Whale – diagnose</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;background:#0f8fb8;color:#06303f}
+button{font:inherit;padding:10px 18px;border-radius:10px;border:0;background:#ffbe2e;cursor:pointer;font-weight:700}
+pre{background:#fff;padding:14px;border-radius:10px;white-space:pre-wrap;color:#102;min-height:120px}a{color:#fff}</style></head><body>
+<p><a href="../index.html">← back to the game</a></p>
+<h1>Diagnose saving</h1>
+<p>Sign in to the game first (same browser), then run this. It tests your live database rules with harmless writes and lists what is refused. It only touches your own <code>presence</code> entry and the save-time field.</p>
+<button id="go">Run checks</button><pre id="o">Not run yet.</pre>
+<script type="module">
+const o=document.getElementById('o'),say=(s)=>{o.textContent+=s+'\n'};
+document.getElementById('go').onclick=async()=>{
+ o.textContent='';
+ let F;try{F=await import('../js/fb.js')}catch(e){return say('FAIL cannot load Firebase (open this page over http/https, not from disk): '+e.message)}
+ const {db,ref,get,set,update,remove,serverTimestamp,authReady}=F;
+ const u=await authReady;if(!u)return say('FAIL not signed in. Log in on the game page first.');
+ say('Signed in as '+(u.displayName||u.email)+'  ('+u.uid+')\n');
+ /* 1. the saved profile */
+ const UR=ref(db,'users/'+u.uid);let v=null;
+ try{v=(await get(UR)).val()}catch(e){say('FAIL cannot read your profile: '+e.code)}
+ if(!v)say('FAIL no profile at users/'+u.uid+' (log in once in the game to create it)');
+ else{const need=['name','coins','best','skin','t','owned','tut','joined'],miss=need.filter(k=>v[k]===undefined||v[k]===null);
+  say('Profile keys: '+Object.keys(v).join(', '));
+  say(miss.length?'FAIL profile is missing: '+miss.join(', ')+'  -> the rules reject EVERY save until these exist':'OK profile has all required keys');
+  const allowed=['name','coins','best','skin','t','owned','ownedB','tut','joined','last'],extra=Object.keys(v).filter(k=>!allowed.includes(k));
+  if(extra.length)say('NOTE unknown keys (rules forbid them in new writes): '+extra.join(', '));
+  say('')}
+ /* 2. save-time write (touches only t) */
+ try{await update(UR,{t:serverTimestamp()});say('OK update users/<you>/t accepted')}catch(e){say('FAIL update users/<you>/t refused ('+e.code+') -> profile or rules problem, see above. If the profile is complete, the published rules are not the ones in firebase/database.rules.json')}
+ say('');
+ /* 3. presence, one field at a time */
+ const PR=ref(db,'presence/'+u.uid);let cur={name:(v&&v.name)||u.displayName||'x',st:'menu',t:serverTimestamp()};
+ try{await set(PR,cur);say('OK presence minimal {name,st,t}')}catch(e){say('FAIL presence minimal {name,st,t} refused -> the published rules have no (or a different) presence section. Publish firebase/database.rules.json.');await remove(PR).catch(()=>{});return}
+ for(const [k,val] of [['d',0],['c',0],['mp',0],['sk','0'],['b',0],['co',0],['dev','d']]){
+  cur={...cur,[k]:val};
+  try{await set(PR,cur);say('OK presence + '+k)}catch(e){say('FAIL presence + '+k+' refused');delete cur[k]}}
+ await remove(PR).catch(()=>{});
+ say('\nDone.');
+};
+</script></body></html>

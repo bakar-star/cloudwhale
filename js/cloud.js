@@ -23,15 +23,16 @@ async function profile(user){
     await set(R,{name,coins:0,best:0,skin:'0',owned:{0:true},t:serverTimestamp(),joined:serverTimestamp(),tut:false});
     s=await get(R);
   }
-  /* repair profiles that lost their `t` (last-save time) or `tut` flag: without `t` the rules reject every coin/score save */
+  /* repair profiles that lost their `t` (last-save time), `tut` or `joined`: without `t` the rules reject every coin/score save */
   const v=s.val()||{},fix={};
   if(typeof v.t!=='number')fix.t=serverTimestamp();
   if(typeof v.tut!=='boolean')fix.tut=false;
+  if(typeof v.joined!=='number')fix.joined=serverTimestamp(); /* old profiles without `joined` fail the rules' hasChildren check on every save */
   if(Object.keys(fix).length){try{await update(R,fix);s=await get(R)}catch(e){console.warn('cloud: could not repair profile',e)}}
   U=R;S=s.val();
 }
 /* presence heartbeat: tells the dashboard site what this player is doing right now. Removed automatically on disconnect. */
-let hb=null,lastP='',lastT=0,unConn=null;
+let hb=null,lastP='',lastT=0,unConn=null,pauseTo=0,warned=false;
 const startPresence=()=>{
   if(hb)clearInterval(hb);
   const R=ref(db,'presence/'+U.key),dev=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?'m':'d',ok=['menu','ready','play','pause','over','shop','tutorial'];
@@ -39,12 +40,12 @@ const startPresence=()=>{
   if(unConn)unConn();
   unConn=F.onValue(ref(db,'.info/connected'),s=>{if(s.val())F.onDisconnect(R).remove().catch(()=>{})});
   const beat=()=>{try{
-    if(!U||document.visibilityState==='hidden'&&Date.now()-lastT<60000)return;
+    if(!U||Date.now()<pauseTo||document.visibilityState==='hidden'&&Date.now()-lastT<60000)return;
     const s=window.cwState?window.cwState():{st:'menu',d:0,c:0,mp:0,sk:'0',b:0,co:0};
     const sig=[s.st,s.mp,Math.floor(s.d/50),s.b,s.co].join();
     if(sig===lastP&&Date.now()-lastT<20000)return;
     lastP=sig;lastT=Date.now();
-    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()}).catch(()=>{});
+    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()}).then(()=>{pauseTo=0;warned=false}).catch(e=>{pauseTo=Date.now()+60000;if(!warned){warned=true;console.warn('presence refused by the database rules (retrying every 60s). Open pages/diagnose.html while signed in to see which field is rejected.',e&&e.code)}});
   }catch(_){}};
   beat();hb=setInterval(beat,2000);
 };
