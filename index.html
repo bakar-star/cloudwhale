@@ -166,20 +166,60 @@ const score=()=>(dist/10|0)+bonus;
 const fmt=n=>Number(n).toLocaleString('en-US');
 
 /* ---------- audio ---------- */
-let ac=null;
-function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
-function tone(f,d,type,v,to){
-if(muted||!ac)return;
-try{const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;
-o.type=type||'sine';o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+d);
-a.gain.setValueAtTime(v||.12,n);a.gain.exponentialRampToValueAtTime(.001,n+d);
-o.connect(a);a.connect(ac.destination);o.start(n);o.stop(n+d)}catch(e){}
-}
-const sfx={flap:()=>tone(380,.12,'triangle',.12,640),don:()=>{tone(660,.08,'square',.06);setTimeout(()=>tone(990,.12,'square',.06),60)},
-coin:()=>{tone(880,.07,'square',.05);setTimeout(()=>tone(1320,.1,'square',.05),50)},bounce:()=>tone(220,.2,'sine',.2,520),squeak:()=>tone(700,.15,'square',.07,1100),
-pop:()=>tone(900,.12,'sawtooth',.08,120),star:()=>tone(300,.4,'sawtooth',.07,1200),zap:()=>tone(180,.3,'sawtooth',.1,50),
-end:()=>tone(260,.5,'sawtooth',.1,60),empty:()=>tone(140,.1,'square',.05),buy:()=>{tone(523,.1,'triangle',.12);setTimeout(()=>tone(784,.2,'triangle',.12),90)},
-caw:()=>tone(520,.14,'sawtooth',.05,300),boom:()=>{tone(120,.5,'sawtooth',.18,30);tone(60,.4,'square',.1,25)},launch:()=>tone(180,.4,'sine',.16,760),splash:()=>tone(520,.3,'sawtooth',.06,90),tick:()=>tone(500,.06,'triangle',.08)};
+let ac=null,mG=null,sG=null,mF=null,nbuf=null;
+function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();
+sG=ac.createGain();sG.gain.value=.9;sG.connect(ac.destination);
+mF=ac.createBiquadFilter();mF.type='lowpass';mF.frequency.value=18000;mG=ac.createGain();mG.gain.value=0;mF.connect(mG);mG.connect(ac.destination);
+nbuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+setInterval(musicTick,25)}catch(e){ac=null}}
+if(ac&&ac.state==='suspended')ac.resume()}
+/* tiny synth helpers: osc = pitched blip, nz = filtered noise; "at" is seconds from now, "dest" lets the music use its own bus */
+function osc(f,d,type,v,to,at,dest,atk){const n=ac.currentTime+(at||0),o=ac.createOscillator(),a=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+d);
+a.gain.setValueAtTime(.0001,n);a.gain.exponentialRampToValueAtTime(v||.1,n+(atk||.008));a.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(a);a.connect(dest||sG);o.start(n);o.stop(n+d+.03)}
+function nz(d,v,f0,f1,type,at,dest){const n=ac.currentTime+(at||0),s=ac.createBufferSource(),fl=ac.createBiquadFilter(),a=ac.createGain();s.buffer=nbuf;s.loop=true;fl.type=type||'bandpass';fl.frequency.setValueAtTime(f0,n);if(f1)fl.frequency.exponentialRampToValueAtTime(f1,n+d);fl.Q.value=1.1;
+a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.0001,n+d);s.connect(fl);fl.connect(a);a.connect(dest||sG);s.start(n);s.stop(n+d+.03)}
+const SF=f=>(...a)=>{if(muted||!ac)return;try{f(...a)}catch(e){}};
+const sfx={
+flap:SF(()=>{nz(.16,.07,500,1600,'bandpass');osc(300,.1,'sine',.05,520)}),
+don:SF(()=>{osc(784,.22,'sine',.13);osc(1568,.14,'sine',.05);osc(1175,.3,'sine',.12,0,.07)}),
+coin:SF(()=>{osc(1568,.18,'sine',.1);osc(2349,.3,'sine',.08,0,.06);osc(3136,.2,'sine',.03,0,.06)}),
+bounce:SF(()=>{osc(180,.28,'sine',.26,520);osc(360,.28,'triangle',.07,1040);nz(.05,.06,300,200,'lowpass')}),
+squeak:SF(()=>{osc(900,.07,'triangle',.1,1700);osc(1500,.1,'triangle',.09,1050,.07)}),
+pop:SF(()=>{nz(.07,.18,3000,700,'bandpass');osc(700,.08,'sine',.12,180)}),
+star:SF(()=>{[523,659,784,1047,1319].forEach((f,i)=>osc(f,.28,'sine',.09,0,i*.065))}),
+zap:SF(()=>{osc(520,.32,'sawtooth',.07,60);osc(110,.3,'square',.06,40);nz(.2,.12,4000,300,'bandpass')}),
+end:SF(()=>{[392,330,277,196].forEach((f,i)=>osc(f,.34,'triangle',.14,f*.94,i*.24))}),
+empty:SF(()=>{osc(110,.14,'sine',.2,60);nz(.05,.05,400,200,'lowpass')}),
+buy:SF(()=>{osc(2093,.08,'sine',.09);osc(3136,.35,'sine',.1,0,.07);nz(.04,.08,6000,3000,'highpass',.07)}),
+caw:SF(()=>{osc(600,.22,'sawtooth',.05,280);nz(.2,.09,900,500,'bandpass')}),
+boom:SF(()=>{nz(.7,.5,1400,60,'lowpass');osc(90,.6,'sine',.4,28)}),
+launch:SF(()=>{nz(.5,.12,300,3400,'bandpass');osc(220,.5,'sine',.14,900);osc(440,.5,'triangle',.05,1500)}),
+splash:SF(()=>{nz(.45,.2,5000,500,'highpass');nz(.3,.14,1200,300,'bandpass',.05)}),
+tick:SF(()=>osc(1250,.05,'sine',.1,900))};
+/* ---------- background music: generated loops, one per zone (sky / outer space / Groovetopia) ---------- */
+const mid=n=>440*Math.pow(2,(n-69)/12);
+const MUS={
+sky:{bpm:116,base:60,sc:[0,2,4,7,9],prog:[[0,[0,4,7]],[9,[0,3,7]],[5,[0,4,7]],[7,[0,4,7]]],kick:[1,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0],hat:[0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,1],snr:[],bass:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],arp:[1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],lead:[1,0,0,1,0,0,1,0,0,0,1,0,1,0,0,0],lw:'triangle',aw:'sine',pad:.03},
+space:{bpm:84,base:57,sc:[0,3,5,7,10],prog:[[0,[0,3,7]],[8,[0,4,7]],[3,[0,4,7]],[10,[0,4,7]]],kick:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],hat:[],snr:[],bass:[1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0],arp:[1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,0],lead:[1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0],lw:'sine',aw:'sine',pad:.06,echo:1},
+groove:{bpm:122,base:62,sc:[0,2,3,5,7,9,10],prog:[[0,[0,3,7,10]],[5,[0,4,7,10]],[0,[0,3,7,10]],[7,[0,3,7,10]]],kick:[1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0],hat:[1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0],snr:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1],bass:[1,0,0,1,0,0,1,1,0,0,1,0,1,0,1,0],arp:[0,0,1,0,0,1,0,0,0,1,0,0,0,1,0,1],lead:[0,0,1,0,0,0,1,0,0,0,0,1,0,0,0,0],lw:'sawtooth',aw:'square',pad:.03}};
+let mMode='sky',mStep=0,mNext=0;
+function musicMode(){if(st==='play'||st==='pause'||st==='over'){const al=SEA-whale.y;return al>GROOVE?'groove':al>STORM?'space':'sky'}return 'sky'}
+function musicTick(){if(!ac||!mG)return;try{
+const n=ac.currentTime,vol=muted?0:st==='pause'?.25:st==='over'?.35:st==='play'?1:.7;
+mG.gain.setTargetAtTime(.2*vol,n,.25);mF.frequency.setTargetAtTime(typeof under!=='undefined'&&under&&st==='play'?600:18000,n,.2);
+if(muted||ac.state!=='running'){mNext=0;return}
+if(!mNext||mNext<n-.5)mNext=n+.06;
+while(mNext<n+.14){const nm=musicMode();if(nm!==mMode&&mStep%16===0){mMode=nm;mStep=0}
+ const M=MUS[mMode],s=mStep%16,bar=(mStep>>4)%4,[rt,ch]=M.prog[bar],at=mNext-n,spb=60/M.bpm/4,B=mF;
+ if(M.kick[s]){osc(130,.2,'sine',.55,42,at,B)}
+ if(M.snr[s]){nz(.13,.22,1900,900,'bandpass',at,B)}
+ if(M.hat[s]){nz(.045,.09,8000,9000,'highpass',at,B)}
+ if(M.bass[s])osc(mid(M.base+rt-12),spb*2.2,'triangle',.3,0,at,B);
+ if(M.arp[s]){const i=(mStep>>1)%ch.length,note=M.base+rt+12+ch[i]+(((mStep>>3)&1)?12:0);osc(mid(note),spb*2.4,M.aw,.07,0,at,B);if(M.echo)osc(mid(note),spb*2.4,M.aw,.03,0,at+spb*3,B)}
+ if(M.lead[s]){const h=((mStep*2654435761)>>>0)%M.sc.length,note=M.base+rt+24+M.sc[h];osc(mid(note),spb*3,M.lw,.07,0,at,B);if(M.echo)osc(mid(note),spb*3,M.lw,.035,0,at+spb*3,B)}
+ if(s===0)for(const iv of ch)osc(mid(M.base+rt+iv),spb*15,'triangle',M.pad,0,at,B,.5);
+ mNext+=spb;mStep++}
+}catch(e){}}
 
 /* ---------- game ---------- */
 
@@ -261,7 +301,7 @@ function launch(){st='play';whale.vy=-560;sfx.launch();burst(whale.x-4,whale.y+1
 function openShop(){scroll=0;toast.l=0;st='shop';sfx.tick()}
 /* random spawn height around the whale's (smoothed) altitude, kept inside the playable world */
 function ry(a,b){return Math.max(SEA-CEIL+140,Math.min(SEA-70,spawnRef+a+rnd()*(b-a)))}
-function spawn(){
+function spawn0(){
 if(MP.on)_s=(MP.seed+MP.n++*7919)>>>0;
 const lvl=Math.min(dist/9000,1),r=rnd(),q=rnd(),al=Math.max(SEA-spawnRef,SEA-whale.y);
 if(r<.58){
@@ -286,7 +326,6 @@ if(roll&&pu&&boostRun<3){objs.push({k:'pu',p:pu,x:px,y:py});boostRun++}else boos
 /* pickups */
 if(rnd()<.07){const y=ry(-90,40),n=1+(rnd()*3|0);for(let i=0;i<n;i++)objs.push({k:'cheese',x:spawnX+30+i*24,y:y+Math.sin(i)*8})}
 if(rnd()<.035)objs.push({k:'pile',x:spawnX+50,y:ry(-60,100)});
-if(al>STORM-300&&rnd()<.06)objs.push({k:'portal',x:spawnX+90,y:ry(-100,20)});
 /* hazards, added gradually the further you fly */
 const hz=(k,x,a,b,extra)=>{const y=ry(a,b);objs.push(Object.assign({k,x,y,y0:y,ph:rnd()*6},extra||{}))};
 if(al<STORM-150&&dist>2500&&rnd()<.14+lvl*.1)hz('bee',spawnX+90,-100,40);
@@ -351,6 +390,29 @@ else if(p==='comet'){boost=bmax=2;bm=3.6;ride=0;cometT=2;bonus+=30;P('COMET! +30
 else if(p==='mystery'){const al=SEA-whale.y,z=al>STORM?'Outer Space':al>1000?'Pink Sky':'Blue Sky',pl=BOOSTS.filter(b=>b.z===z&&b.id!=='scuba'&&(dist>800||!b.adv)),q=pl[Math.random()*pl.length|0];if(q){P('Mystery: '+q.n+'!','#ffd23f');applyPU(q.id,o)}}
 else if(p==='mega'){boost=bmax=3;bm=3.4;ride=0;bonus+=50;P('MEGA BOOST! +50','#ff9ad8');burst(o.x,o.y,20,PAL(),170)}
 }
+
+/* ---------- spawn separation: nothing may spawn inside something else ---------- */
+const PICK={don:10,coin:12,cheese:12,pile:20,pu:20,rdon:18},AMP={monkey:16,rock:10,deb:14,sat:8,vinyl:20,skater:50,bee:14,crow:18,lady:34,octo:44,storm:10,cmt:8},BIG={bbox:50,bh:60,spk:40,flare:30,laser:12};
+function ext(o){
+if(BOUNCE[o.k]){const w=o.w*(o.s||1),oh=Math.max(26,w*.6),tp=o.y+(LY[o.k]||0);return[o.x-8,tp-12,o.x+w+8,tp+oh+6]}
+if(PICK[o.k]){const r=PICK[o.k];return[o.x-r,o.y-r,o.x+r,o.y+r]}
+if(o.k==='laser')return[o.x-12,o.y-78,o.x+12,o.y+78];
+if(o.k==='sat')return[o.x-44,o.y-20,o.x+58,o.y+22];
+const r=(BIG[o.k]||HR[o.k]||20)+6,a=AMP[o.k]||0,px=HR[o.k]?28:10;return[o.x-r-px,o.y-r-a,o.x+r+px,o.y+r+a]}
+const isPick=o=>!!PICK[o.k];
+function hit2(a,b){return a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]}
+function sepFix(n0){
+const lo=SEA-CEIL+120,hi=SEA-90,fresh=objs.splice(n0),placed=[],old=MP.on?[]:objs;
+const group=(a,b)=>a.k===b.k&&!BOUNCE[a.k]&&!isPick(a);
+const clash=o=>{const e=ext(o);for(const q of placed){if(group(o,q))continue;if(hit2(e,ext(q)))return true}for(const q of old){if(q.got)continue;if(hit2(e,ext(q)))return true}return false};
+for(const o of fresh){
+if(o.k==='ring'||o.k==='portal'||!clash(o)){placed.push(o);continue}
+if(isPick(o))continue;
+let ok=false;
+for(let n=1;n<=7&&!ok;n++)for(const sg of[-1,1]){const dy=sg*n*22,ny=o.y+dy;if(ny<lo||ny>hi)continue;o.y=ny;if(o.y0!==undefined)o.y0+=dy;if(!clash(o)){ok=true;break}o.y-=dy;if(o.y0!==undefined)o.y0-=dy}
+if(ok)placed.push(o)}
+for(const o of placed)objs.push(o)}
+function spawn(){const n0=objs.length;spawn0();sepFix(n0)}
 function spawnUW(){
 if(MP.on)_s=(MP.seed+MP.n++*7919)>>>0;
 const r=rnd(),y=SEA+35+rnd()*115;
@@ -1177,7 +1239,7 @@ function drawDlg(){
 g.fillStyle='rgba(5,30,60,.55)';g.fillRect(0,0,W,H);
 if(dlg==='settings'){
 panel(214,34,212,196);txt('SETTINGS',320,70,24,'#fff','center',5,'#0b4f8a');
-rowBtn(dR[0],'SOUND FX',muted?'OFF':'ON',muted?'#e8453c':'#22a06b');rowBtn(dR[1],'HOW TO PLAY');rowBtn(dR[2],'CREDITS');
+rowBtn(dR[0],'SOUND',muted?'OFF':'ON',muted?'#e8453c':'#22a06b');rowBtn(dR[1],'HOW TO PLAY');rowBtn(dR[2],'CREDITS');
 }else{
 panel(130,30,380,250);txt(dlg==='how'?'HOW TO PLAY':'CREDITS',320,66,24,'#fff','center',5,'#0b4f8a');
 const L=dlg==='how'?['Tap, Space or Backspace to flap (1 donut each).','Bounce on clouds, boats, toilets, burgers, balloons,','beach balls, dreidels, moons and UFOs.','Dodge crows, bees, monkeys, octopi and thunderclouds.','Rings warp you up. Portals scramble your wearables.','Snorkel = underwater dive. Rainbow donut = Sugar Rush!','Cash buys new whales and boosts in the shop.']

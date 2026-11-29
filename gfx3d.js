@@ -22,19 +22,31 @@ const seaM=shader('cwsea','precision mediump float;varying vec2 vUV;uniform floa
 'void main(){float x=vUV.x*660.-10.,py=(1.-vUV.y)*400.;float wave=8.+sin(x*.03+time*2.+bgx*.008)*4.;float dp=(py-wave)/290.;'+
 'float a=smoothstep(0.,1.5,py-wave);vec3 col=mix(vec3(.10,.62,.77),vec3(.02,.16,.27),smoothstep(0.,1.,dp));'+
 'float cs=sin(x*.05+time)+sin(py*.07-time*1.3)+sin((x+py)*.04+time*.7);col+=pow(max(0.,cs/3.),3.)*(1.-clamp(dp,0.,1.))*.28*vec3(.6,1.,1.);'+
-'col+=smoothstep(.07,0.,dp)*vec3(.3,.5,.55);gl_FragColor=vec4(col,a);}',['time','bgx']);
+'float fo=smoothstep(5.,0.,py-wave)*(.55+.45*sin(x*.45+time*3.)*sin(x*.13-time*1.7));col=mix(col,vec3(.92,1.,1.),clamp(fo,0.,1.)*.8);col+=pow(max(0.,sin(x*.31+time*2.)*sin(py*.37-time*1.7)),12.)*.45*(1.-clamp(dp,0.,1.));gl_FragColor=vec4(col,a);}',['time','bgx']);
 seaM.needAlphaBlending=()=>true;
 const sea=B.MeshBuilder.CreatePlane('sea',{width:660,height:400},sc);sea.position.set(W/2,-300,40);sea.material=seaM;
 /* materials */
 const std=(r,g,b,e)=>{const m=new B.StandardMaterial('m',sc);m.diffuseColor=new B.Color3(r,g,b);m.specularColor=new B.Color3(.4,.4,.4);m.specularPower=32;m.emissiveColor=new B.Color3(r*(e||.22),g*(e||.22),b*(e||.22));m.freeze();return m};
-const doughM=std(.94,.64,.35),frostM=[std(1,.44,.68),std(.96,.97,1),std(.42,.25,.18)],sprM=std(1,.9,.5,.5);
+const tex=(w,h,fn)=>{const t=new B.DynamicTexture('t',{width:w,height:h},sc,true);fn(t.getContext(),w,h);t.update();return t};
+const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})();
+const texM=(t,e)=>{const m=new B.StandardMaterial('m',sc);m.diffuseTexture=t;m.specularColor=new B.Color3(.35,.35,.35);m.specularPower=40;m.emissiveColor=new B.Color3(e,e*.95,e*.9);m.freeze();return m};
+const doughT=tex(128,128,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#f3c98a');g.addColorStop(.45,'#e0a25a');g.addColorStop(.8,'#b9722f');g.addColorStop(1,'#f3c98a');c.fillStyle=g;c.fillRect(0,0,w,h);
+ for(let i=0;i<260;i++){c.fillStyle='rgba('+(i%3?'120,70,20':'255,235,190')+','+(.08+rnd()*.14)+')';c.beginPath();c.arc(rnd()*w,rnd()*h,.6+rnd()*1.4,0,7);c.fill()}});
+const FR=[['#ff74ad','#ffa6cd'],['#eef1ff','#ffffff'],['#6b402e','#8d5c42']],SPR=['#ff4d6d','#ffd23f','#4dd0e1','#7bd957','#b57bff','#ffffff'];
+const frostT=FR.map((f,vi)=>tex(256,128,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,f[0]);g.addColorStop(.5,f[1]);g.addColorStop(1,f[0]);c.fillStyle=g;c.fillRect(0,0,w,h);
+ c.fillStyle='rgba(255,255,255,.3)';c.fillRect(0,h*.2,w,h*.08);
+ for(let i=0;i<46;i++){c.save();c.translate(rnd()*w,h*.15+rnd()*h*.7);c.rotate(rnd()*6.28);c.fillStyle=SPR[(i+vi)%SPR.length];c.fillRect(-5,-1.6,10,3.2);c.restore()}}));
+const doughM=texM(doughT,.28),frostM=frostT.map(t=>texM(t,.3));
+const gc=new Map();
+function gradM(c,e){const key=[c.r,c.g,c.b].map(v=>v.toFixed(2)).join()+e;let m=gc.get(key);if(!m){const f=(v,k,o)=>Math.min(255,Math.round(v*255*k+o));
+ const t=tex(32,64,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'rgb('+f(c.r,1.2,40)+','+f(c.g,1.2,40)+','+f(c.b,1.2,40)+')');g.addColorStop(1,'rgb('+f(c.r,.7,0)+','+f(c.g,.7,0)+','+f(c.b,.7,0)+')');x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle='rgba(255,255,255,.1)';for(let i=0;i<30;i++)x.fillRect(rnd()*w,rnd()*h,2,1)});
+ m=texM(t,e);gc.set(key,m)}return m}
 /* 3D donuts, pooled (3 meshes each) */
 const pool=[];
 function make(){const root=new B.TransformNode('r',sc);
- const dough=B.MeshBuilder.CreateTorus('d',{diameter:17,thickness:7.5,tessellation:16},sc);dough.rotation.x=Math.PI/2;dough.material=doughM;dough.parent=root;
- const frost=B.MeshBuilder.CreateTorus('f',{diameter:16.5,thickness:5.6,tessellation:16},sc);frost.rotation.x=Math.PI/2;frost.scaling.y=.6;frost.position.z=-2.2;frost.material=frostM[0];frost.parent=root;
- const bits=[];for(let i=0;i<5;i++){const s=B.MeshBuilder.CreateBox('s',{width:3,height:.9,depth:.9},sc),a=i*1.256+.4;s.position.set(Math.cos(a)*8.3,Math.sin(a)*8.3,-4.4);s.rotation.z=a+1.2;bits.push(s)}
- const spr=B.Mesh.MergeMeshes(bits,true);spr.material=sprM;spr.parent=root;
+ const dough=B.MeshBuilder.CreateTorus('d',{diameter:17,thickness:7.5,tessellation:22},sc);dough.rotation.x=Math.PI/2;dough.material=doughM;dough.parent=root;
+ const frost=B.MeshBuilder.CreateTorus('f',{diameter:16.5,thickness:5.6,tessellation:22},sc);frost.rotation.x=Math.PI/2;frost.scaling.y=.6;frost.position.z=-2.2;frost.material=frostM[0];frost.parent=root;
+
  root.setEnabled(false);return{root,frost}}
 /* drifting light motes */
 const dt=new B.DynamicTexture('dot',64,sc,false),cx=dt.getContext(),gr=cx.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=gr;cx.fillRect(0,0,64,64);dt.update();
@@ -51,12 +63,12 @@ function P(root,t,mat,o,pos,scl,rot){let m;
  if(scl)m.scaling.set(scl[0],scl[1],scl[2]);if(pos)m.position.set(pos[0],pos[1],pos[2]);if(rot)m.rotation.set(rot[0],rot[1],rot[2]);m.material=mat;m.parent=root;return m}
 const PUC={turbo:'#ffd23f',magnet:'#ff6b6b',shield:'#6fc4ff',rocket:'#ff5a3c',speed:'#ffb02e',scuba:'#38d6c4',moto:'#ff5a3c',sleigh:'#d9362c',broom:'#e0a83a',sub:'#ffd23f'};
 const RB=[[1,.2,.2],[1,.6,.1],[1,.9,.2],[.3,.85,.3],[.3,.6,1],[.7,.4,1]];
-const wht=std(1,1,1,.5),glass=std(.75,.9,1,.5);glass.unfreeze();glass.alpha=.4;
+const wht=std(1,1,1,.5),glass=std(.75,.9,1,.5);glass.unfreeze();glass.alpha=.4;const shine=std(1,1,1,.9);shine.unfreeze();shine.alpha=.55;
 function mkObs(k,pt){const r=new B.TransformNode('o',sc);
- if(k==='rdon'){P(r,'t',doughM,{d:23,t:11},[0,0,0]);RB.forEach((c,i)=>P(r,'t',std(c[0],c[1],c[2],.5),{d:21-i*1.4,t:2.2},[0,0,-3.2-i*.15]));return{r}}
- if(k==='pu'){const c=hexC(PUC[pt]||'#ffd23f'),m=std(c.r,c.g,c.b,.45);
-  P(r,'s',glass,0,[0,0,-8],[38,38,38]);
-  if(pt==='turbo'){RB.slice(0,4).forEach((c2,i)=>P(r,'t',std(c2[0],c2[1],c2[2],.5),{d:26-i*5,t:2.4},[0,0,0]))}
+ if(k==='rdon'){P(r,'t',doughM,{d:23,t:11},[0,0,0]);RB.forEach((c,i)=>P(r,'t',gradM({r:c[0],g:c[1],b:c[2]},.3),{d:21-i*1.4,t:2.2},[0,0,-3.2-i*.15]));return{r}}
+ if(k==='pu'){const c=hexC(PUC[pt]||'#ffd23f'),m=gradM(c,.3);
+  P(r,'s',glass,0,[0,0,-8],[38,38,38]);P(r,'s',shine,0,[-8,9,-19],[10,5,2]);
+  if(pt==='turbo'){RB.slice(0,4).forEach((c2,i)=>P(r,'t',gradM({r:c2[0],g:c2[1],b:c2[2]},.3),{d:26-i*5,t:2.4},[0,0,0]))}
   else if(pt==='magnet'){P(r,'t',m,{d:15,t:5},[0,-1,0]);P(r,'b',wht,0,[-7.5,-8,0],[6,5,5]);P(r,'b',wht,0,[7.5,-8,0],[6,5,5])}
   else if(pt==='shield'){P(r,'s',m,0,[0,0,0],[22,26,8])}
   else if(pt==='rocket'){P(r,'c',wht,{height:24,diameterTop:0,diameterBottom:10},[0,0,0],null,[0,0,-.9]);P(r,'b',m,0,[-6,-6,0],[10,10,3],[0,0,.8])}
@@ -71,7 +83,7 @@ G.update=p=>{if(!G.ready)return;try{
  cv.style.visibility='visible';
  if(cv.clientWidth!==lw||cv.clientHeight!==lh){lw=cv.clientWidth;lh=cv.clientHeight;eng.setHardwareScalingLevel(Math.max(1,lw/800));eng.resize()}
  seaM.setFloat('time',p.t);seaM.setFloat('bgx',p.bgx);sea.position.y=-(p.y0-8)-200;sea.setEnabled(p.y0<H+10);
- let u=0;for(const o of p.d){if(u>=pool.length){if(pool.length>=60)break;pool.push(make())}const d=pool[u++];d.root.setEnabled(true);
+ let u=0;for(const o of p.d){if(u>=pool.length){if(pool.length>=60)break;pool.push(make())}const d=pool[u++];d.root.setEnabled(true);d.root.scaling.set(.68,.68,.68);
   d.root.position.set(o.x,-(o.y+Math.sin(p.t*4+o.x*.05)*2.5+p.cam),0);d.root.rotation.set(Math.sin(p.t*1.1+o.x*.03)*.35,Math.sin(p.t*1.5+o.x*.05)*.6,0);const f=frostM[o.v||0];if(d.frost.material!==f)d.frost.material=f}
  for(let i=u;i<pool.length;i++)if(pool[i].root.isEnabled())pool[i].root.setEnabled(false);
  const seen=new Set();for(const o of(p.o||[])){let n=obs.get(o.ref);if(!n){n=mkObs(o.k,o.p);if(!n)continue;obs.set(o.ref,n)}seen.add(o.ref);
