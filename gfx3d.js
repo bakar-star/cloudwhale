@@ -66,17 +66,16 @@ const RB=[[1,.2,.2],[1,.6,.1],[1,.9,.2],[.3,.85,.3],[.3,.6,1],[.7,.4,1]];
 const wht=std(1,1,1,.5),glass=std(.75,.9,1,.5);glass.unfreeze();glass.alpha=.4;const shine=std(1,1,1,.9);shine.unfreeze();shine.alpha=.55;
 function mkObs(k,pt){const r=new B.TransformNode('o',sc);
  if(k==='rdon'){P(r,'t',doughM,{d:23,t:11},[0,0,0]);RB.forEach((c,i)=>P(r,'t',gradM({r:c[0],g:c[1],b:c[2]},.3),{d:21-i*1.4,t:2.2},[0,0,-3.2-i*.15]));return{r}}
- if(k==='pu'){const c=hexC(PUC[pt]||'#ffd23f'),m=gradM(c,.3);
+ if(k==='pu'){const c=hexC(G.puColor?G.puColor(pt):'#8fd3ff');
+  /* glass bubble in 3D, with the 2D-painted icon floating inside it */
+  const ic=icons.get(pt)||(()=>{const cvs=G.mkIcon&&G.mkIcon(pt);if(!cvs)return null;const dt=new B.DynamicTexture('ic',{width:128,height:128},sc,true);dt.hasAlpha=true;dt.getContext().drawImage(cvs,0,0);dt.update();
+   const m=new B.StandardMaterial('icm',sc);m.diffuseTexture=dt;m.useAlphaFromDiffuseTexture=true;m.emissiveColor=new B.Color3(1,1,1);m.disableLighting=true;m.backFaceCulling=false;m.specularColor=new B.Color3(0,0,0);icons.set(pt,m);return m})();
+  const tint=std(c.r,c.g,c.b,.5);tint.unfreeze();tint.alpha=.28;P(r,'s',tint,0,[0,0,2],[30,30,16]);
+  if(ic){const pl=B.MeshBuilder.CreatePlane('icon',{size:1},sc);pl.scaling.set(42.7,42.7,1);pl.position.set(0,0,-4);pl.material=ic;pl.parent=r}
   P(r,'s',glass,0,[0,0,-8],[38,38,38]);P(r,'s',shine,0,[-8,9,-19],[10,5,2]);
-  if(pt==='turbo'){RB.slice(0,4).forEach((c2,i)=>P(r,'t',gradM({r:c2[0],g:c2[1],b:c2[2]},.3),{d:26-i*5,t:2.4},[0,0,0]))}
-  else if(pt==='magnet'){P(r,'t',m,{d:15,t:5},[0,-1,0]);P(r,'b',wht,0,[-7.5,-8,0],[6,5,5]);P(r,'b',wht,0,[7.5,-8,0],[6,5,5])}
-  else if(pt==='shield'){P(r,'s',m,0,[0,0,0],[22,26,8])}
-  else if(pt==='rocket'){P(r,'c',wht,{height:24,diameterTop:0,diameterBottom:10},[0,0,0],null,[0,0,-.9]);P(r,'b',m,0,[-6,-6,0],[10,10,3],[0,0,.8])}
-  else if(pt==='scuba'){P(r,'c',m,{height:20,diameter:10},[0,0,0]);P(r,'b',wht,0,[0,0,-5],[4,8,3])}
-  else{P(r,'b',m,0,[0,-2,0],[24,10,8]);P(r,'b',wht,0,[0,5,0],[10,7,7])}
   return{r}}
  return null}
-const obs=new Map(),HAS=new Set(['pu','rdon']);
+const icons=new Map(),obs=new Map(),HAS=new Set(['pu','rdon']);
 G.has=k=>HAS.has(k);G.whale3d=false;
 let lw=0,lh=0;
 G.update=p=>{if(!G.ready)return;try{
