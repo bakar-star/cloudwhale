@@ -27,6 +27,8 @@ document.getElementById('go').onclick=async()=>{
   say('')}
  /* 2. save-time write (touches only t) */
  try{await update(UR,{t:serverTimestamp()});say('OK update users/<you>/t accepted')}catch(e){say('FAIL update users/<you>/t refused ('+e.code+') -> profile or rules problem, see above. If the profile is complete, the published rules are not the ones in firebase/database.rules.json')}
+ /* 2b. the same shape of write the game does after a run (coins only; reverted straight away) */
+ if(v&&typeof v.coins==='number'){try{await update(UR,{coins:v.coins+1,t:serverTimestamp()});say('OK run-style save (coins +1, t) accepted');await update(UR,{coins:v.coins});say('OK reverted to your real coins ('+v.coins+')')}catch(e){say('FAIL run-style save refused ('+e.code+') -> this is the write that fails after a run')}}
  say('');
  /* 3. presence, one field at a time */
  const PR=ref(db,'presence/'+u.uid);let cur={name:(v&&v.name)||u.displayName||'x',st:'menu',t:serverTimestamp()};
