@@ -11,6 +11,21 @@ const claim=(name,uid)=>update(ref(db),{['usernames/'+name.toLowerCase()]:uid,['
 const need=()=>{if(!U)throw {code:'app/signed-out'}};
 const sync=async()=>{S=(await get(U)).val();return S};
 const run=fn=>{const p=q.then(()=>{need();return fn()});q=p.catch(()=>{});return p};
+/* A denied write is either a rules problem or a stale sign-in (expired ID token / connection that lost its auth).
+   Tell them apart: renew the token, reconnect, then read our own profile (readable only with a valid sign-in). */
+const isDenied=e=>!!e&&(e.code==='PERMISSION_DENIED'||/permission_denied/i.test(e.message||''));
+let authOk=true,lastRe=0;
+const reauth=async why=>{
+  try{const u=auth.currentUser;if(!u){authOk=false;return 'no-user'}
+    await u.getIdToken(true);F.goOffline(db);F.goOnline(db);
+    await new Promise(r=>setTimeout(r,900));
+    if(U)await get(U);
+    lastRe=Date.now();authOk=true;lastP='';
+    const t=await u.getIdTokenResult().catch(()=>null);
+    console.info('cloud: re-authenticated ('+why+'); token valid until',t&&t.expirationTime);return 'ok'}
+  catch(e){authOk=false;console.warn('cloud: re-auth failed ('+why+')',e&&(e.code||e.message));return 'fail'}};
+/* retry a denied write once after re-authenticating */
+const withRetry=async fn=>{try{return await fn()}catch(e){if(!isDenied(e))throw e;const r=await reauth('write denied');if(r!=='ok')throw e;return await fn()}};
 /* if the server refuses something, the server copy wins */
 const refuse=async e=>{console.warn('cloud: refused',e);try{let v=await sync();if(!v&&auth.currentUser){await profile(auth.currentUser);v=S}if(v&&window.cloudApply)cloudApply(v,true)}catch(_){}throw e};
 /* load the profile, or create it the first time (the username claim is what makes names unique) */
@@ -33,6 +48,13 @@ async function profile(user){
 }
 /* presence heartbeat: tells the dashboard site what this player is doing right now. Removed automatically on disconnect. */
 let hb=null,lastP='',lastT=0,unConn=null,pauseTo=0,warned=false;
+let lastSave=0;
+const autosave=(s,force)=>{try{if(!U||!S||!s)return;if(!force&&Date.now()-lastSave<20000)return;
+  if((s.co|0)>S.coins||(s.b|0)>S.best){lastSave=Date.now();C.earn(s.co|0,s.b|0).catch(()=>{})}}catch(_){}};
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){autosave(window.cwState&&window.cwState(),true)}
+  else if(auth.currentUser&&Date.now()-lastRe>300000){auth.currentUser.getIdToken(true).then(()=>{lastRe=Date.now()}).catch(()=>{})}});
+setInterval(()=>{if(auth.currentUser)auth.currentUser.getIdToken(true).then(()=>{lastRe=Date.now()}).catch(()=>{})},30*60*1000); /* keep the sign-in fresh */
 const startPresence=()=>{
   if(hb)clearInterval(hb);
   const R=ref(db,'presence/'+U.key),dev=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?'m':'d',ok=['menu','ready','play','pause','over','shop','tutorial'];
@@ -44,8 +66,11 @@ const startPresence=()=>{
     const s=window.cwState?window.cwState():{st:'menu',d:0,c:0,mp:0,sk:'0',b:0,co:0};
     const sig=[s.st,s.mp,Math.floor(s.d/50),s.b,s.co].join();
     if(sig===lastP&&Date.now()-lastT<20000)return;
+    autosave(s);
     lastP=sig;lastT=Date.now();
-    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()}).then(()=>{pauseTo=0;warned=false}).catch(e=>{pauseTo=Date.now()+60000;if(!warned){warned=true;console.warn('presence refused by the database rules (retrying every 60s). Open pages/diagnose.html while signed in to see which field is rejected.',e&&e.code)}});
+    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()}).then(()=>{pauseTo=0;warned=false}).catch(async e=>{pauseTo=Date.now()+60000;if(!isDenied(e))return;
+      if(Date.now()-lastRe>300000){const r=await reauth('presence denied');if(r==='ok'){pauseTo=Date.now()+3000;return}}
+      if(!warned){warned=true;console.warn('presence still refused after re-auth: this is the database RULES (retrying every 60s). Open pages/diagnose.html while signed in.',e&&e.code)}});
   }catch(_){}};
   beat();hb=setInterval(beat,2000);
 };
@@ -64,12 +89,15 @@ C.login=async(email,pw)=>{const cred=await signInWithEmailAndPassword(auth,email
 C.reset=email=>sendPasswordResetEmail(auth,email);
 C.logout=async()=>{stopPresence();await signOut(auth);U=S=null;C.on=false;C.name='';setState('out');window.cloudLoggedOut&&cloudLoggedOut()};
 
-C.earn=(coins,best)=>run(async()=>{const u={};if(coins>S.coins)u.coins=coins;if(best>S.best)u.best=best;if(!Object.keys(u).length)return;u.t=serverTimestamp();try{await update(U,u);await sync()}catch(e){await refuse(e)}});
+C.earn=(coins,best)=>run(async()=>{const u={};if(coins>S.coins)u.coins=coins;if(best>S.best)u.best=best;if(!Object.keys(u).length)return;u.t=serverTimestamp();try{await withRetry(()=>update(U,u));await sync()}catch(e){
+  if(isDenied(e)&&!authOk){console.warn('cloud: save not accepted because the sign-in is stale; keeping your progress on this device and retrying');throw e}
+  if(isDenied(e))console.warn('cloud: still denied after re-auth, so the database RULES refuse this save:',u);
+  await refuse(e)}});
 C.buy=(kind,id,price)=>run(async()=>{const u={coins:S.coins-price,last:(kind==='boost'?'b':'s')+id};
   if(kind==='boost')u['ownedB/'+id]=true;else{u['owned/'+id]=true;u.skin=String(id)}
-  try{await update(U,u);await sync()}catch(e){await refuse(e)}});
-C.equip=i=>run(async()=>{try{await update(U,{skin:String(i)});await sync()}catch(e){await refuse(e)}});
-C.tutDone=()=>run(async()=>{if(S.tut)return;try{await update(U,{tut:true});await sync()}catch(e){await refuse(e)}});
+  try{await withRetry(()=>update(U,u));await sync()}catch(e){await refuse(e)}});
+C.equip=i=>run(async()=>{try{await withRetry(()=>update(U,{skin:String(i)}));await sync()}catch(e){await refuse(e)}});
+C.tutDone=()=>run(async()=>{if(S.tut)return;try{await withRetry(()=>update(U,{tut:true}));await sync()}catch(e){await refuse(e)}});
 
 try{
   const u=await authReady;
