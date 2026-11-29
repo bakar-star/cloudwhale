@@ -21,6 +21,11 @@ async function profile(user){
     await set(R,{name,coins:0,best:0,skin:'0',owned:{0:true},t:serverTimestamp(),joined:serverTimestamp(),tut:false});
     s=await get(R);
   }
+  /* repair profiles that lost their `t` (last-save time) or `tut` flag: without `t` the rules reject every coin/score save */
+  const v=s.val()||{},fix={};
+  if(typeof v.t!=='number')fix.t=serverTimestamp();
+  if(typeof v.tut!=='boolean')fix.tut=false;
+  if(Object.keys(fix).length){try{await update(R,fix);s=await get(R)}catch(e){console.warn('cloud: could not repair profile',e)}}
   U=R;S=s.val();
 }
 /* presence heartbeat: tells dashboard.html what this player is doing right now. Removed automatically on disconnect. */
