@@ -2,9 +2,9 @@
    Sky, clouds, whale (2D narwhal), hazards, HUD and menus are all the original 2D art. If anything fails the 2D art takes over. */
 (function(){
 const G=window.GFX=window.GFX||{ready:false};
-if(/[?&]2d=1/.test(location.search)||!window.BABYLON){console.warn('gfx3d: Babylon.js not loaded, using 2D art');return}
+if(/[?&]2d=1/.test(location.search)||!window.BABYLON){console.warn('gfx3d: Babylon.js not loaded, using 2D art');G.done=true;return}
 const B=BABYLON,W=640,H=360,cv=document.getElementById('b');
-const fail=e=>{console.warn('gfx3d: falling back to 2D',e);G.ready=false;if(cv)cv.style.display='none'};
+const fail=e=>{console.warn('gfx3d: falling back to 2D',e);G.ready=false;G.done=true;if(cv)cv.style.display='none'};
 try{
 const eng=new B.Engine(cv,false,{stencil:false,alpha:true,antialias:false,powerPreference:'high-performance'},false);
 cv.addEventListener('webglcontextlost',()=>fail('context lost'));
@@ -22,7 +22,7 @@ const seaM=shader('cwsea','precision mediump float;varying vec2 vUV;uniform floa
 'void main(){float x=vUV.x*660.-10.,py=(1.-vUV.y)*400.;float wave=8.+sin(x*.03+time*2.+bgx*.008)*4.;float dp=(py-wave)/290.;'+
 'float a=smoothstep(0.,1.5,py-wave);vec3 col=mix(vec3(.10,.62,.77),vec3(.02,.16,.27),smoothstep(0.,1.,dp));'+
 'float cs=sin(x*.05+time)+sin(py*.07-time*1.3)+sin((x+py)*.04+time*.7);col+=pow(max(0.,cs/3.),3.)*(1.-clamp(dp,0.,1.))*.28*vec3(.6,1.,1.);'+
-'float fo=smoothstep(5.,0.,py-wave)*(.55+.45*sin(x*.45+time*3.)*sin(x*.13-time*1.7));col=mix(col,vec3(.92,1.,1.),clamp(fo,0.,1.)*.8);col+=pow(max(0.,sin(x*.31+time*2.)*sin(py*.37-time*1.7)),12.)*.45*(1.-clamp(dp,0.,1.));gl_FragColor=vec4(col,a);}',['time','bgx']);
+'float fo=smoothstep(5.,0.,py-wave)*(.55+.45*sin(x*.45+time*3.)*sin(x*.13-time*1.7));col=mix(col,vec3(.92,1.,1.),clamp(fo,0.,1.)*.8);col+=pow(max(0.,sin(x*.31+time*2.)*sin(py*.37-time*1.7)),12.)*.45*(1.-clamp(dp,0.,1.));gl_FragColor=vec4(col,clamp(a*.55+clamp(fo,0.,1.)*.4*a,0.,1.));}',['time','bgx']);
 seaM.needAlphaBlending=()=>true;
 const sea=B.MeshBuilder.CreatePlane('sea',{width:660,height:400},sc);sea.position.set(W/2,-300,40);sea.material=seaM;
 /* materials */
@@ -92,6 +92,6 @@ G.update=p=>{if(!G.ready)return;try{
  for(const[ref,n]of obs)if(!seen.has(ref)){n.r.getChildMeshes().forEach(m=>m.dispose());n.r.dispose();obs.delete(ref)}
  sc.render()}catch(e){fail(e)}};
 G.hide=()=>{cv.style.visibility='hidden'};
-G.ready=true;
+G.ready=true;G.done=true;
 }catch(e){fail(e)}
 })();
