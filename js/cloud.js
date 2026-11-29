@@ -10,7 +10,7 @@ const need=()=>{if(!U)throw {code:'app/signed-out'}};
 const sync=async()=>{S=(await get(U)).val();return S};
 const run=fn=>{const p=q.then(()=>{need();return fn()});q=p.catch(()=>{});return p};
 /* if the server refuses something, the server copy wins */
-const refuse=async e=>{console.warn('cloud: refused',e);try{window.cloudApply&&cloudApply(await sync(),true)}catch(_){}throw e};
+const refuse=async e=>{console.warn('cloud: refused',e);try{let v=await sync();if(!v&&auth.currentUser){await profile(auth.currentUser);v=S}if(v&&window.cloudApply)cloudApply(v,true)}catch(_){}throw e};
 /* load the profile, or create it the first time (the username claim is what makes names unique) */
 async function profile(user){
   const R=ref(db,'users/'+user.uid);let s=await get(R);
@@ -31,11 +31,11 @@ const startPresence=()=>{
   F.onDisconnect(R).remove().catch(()=>{});
   const beat=()=>{try{
     if(!U||document.visibilityState==='hidden'&&Date.now()-lastT<60000)return;
-    const s=window.cwState?window.cwState():{st:'menu',d:0,c:0,mp:0,sk:'0'};
-    const sig=[s.st,s.mp,Math.floor(s.d/50)].join();
+    const s=window.cwState?window.cwState():{st:'menu',d:0,c:0,mp:0,sk:'0',b:0,co:0};
+    const sig=[s.st,s.mp,Math.floor(s.d/50),s.b,s.co].join();
     if(sig===lastP&&Date.now()-lastT<20000)return;
     lastP=sig;lastT=Date.now();
-    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,dev,t:serverTimestamp()}).catch(()=>{});
+    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()}).catch(()=>{});
   }catch(_){}};
   beat();hb=setInterval(beat,4000);
 };

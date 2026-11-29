@@ -288,7 +288,7 @@ catch(e){console.warn(e);const raw=String(e&&(e.code||e.message)||'');
 authMsg(ERR[e.code]||(/permission/i.test(raw)?'The server refused to save your profile. In Firebase, publish the latest rules, then log in with the same email.':'Something went wrong ('+raw.slice(0,70)+'). Try again.'))}
 $a('aGo').disabled=false};
 function doLogout(){if(!window.cloud||!cloud.logout)return;cloud.logout().catch(()=>{toast={s:'Could not log out',l:1.6}})}
-const cloudDo=(fn,fail)=>{if(!cloudOn||!window.cloud||!cloud.on||MP.local)return;try{fn(cloud).catch(()=>{toast={s:fail||'Could not save',l:2}})}catch(e){}};
+const cloudDo=(fn,fail)=>{if(!cloudOn||!window.cloud||!cloud.on||MP.local)return;try{fn(cloud).catch(e=>{console.warn('cloud save failed',e);const c=String(e&&(e.code||e.message)||'').replace(/^.*?(permission[_ ]denied).*$/i,'permission denied').slice(0,28);toast={s:(fail||'Could not save')+(c?' ('+c+')':''),l:3}})}catch(e){}};
 
 /* ---------- first-time walkthrough ---------- */
 const tutSkip={x:W-84,y:H-36,w:72,h:26};
@@ -1528,7 +1528,7 @@ const cx=oRestart.x+oRestart.w/2,cy=oRestart.y+oRestart.h/2;g.strokeStyle='#4a1a
 }
 try{document.fonts.load('700 20px Fredoka')}catch(e){}
 /* read-only snapshot for the presence heartbeat in cloud.js (read by the separate dashboard site) */
-window.cwState=()=>({st:tut&&st==='play'?'tutorial':st,d:Math.max(0,Math.round(dist||0)),c:runCoins|0,mp:MP.on?1:0,sk:String(skin)});
+window.cwState=()=>({st:tut&&st==='play'?'tutorial':st,d:Math.max(0,Math.round(dist||0)),c:runCoins|0,mp:MP.on?1:0,sk:String(skin),b:best|0,co:coins|0});
 reset();cam=0;fit();window.focus();cv.focus();
 function loop(n){const dt=Math.max(0,Math.min(.033,(n-last)/1000));last=n;const n2=Math.max(1,Math.ceil(dt/(1/120)));for(let i=0;i<n2;i++)update(dt/n2);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
