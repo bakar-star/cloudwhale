@@ -36,6 +36,8 @@ const FR=[['#ff74ad','#ffa6cd'],['#eef1ff','#ffffff'],['#6b402e','#8d5c42']],SPR
 const frostT=FR.map((f,vi)=>tex(256,128,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,f[0]);g.addColorStop(.5,f[1]);g.addColorStop(1,f[0]);c.fillStyle=g;c.fillRect(0,0,w,h);
  c.fillStyle='rgba(255,255,255,.3)';c.fillRect(0,h*.2,w,h*.08);
  for(let i=0;i<46;i++){c.save();c.translate(rnd()*w,h*.15+rnd()*h*.7);c.rotate(rnd()*6.28);c.fillStyle=SPR[(i+vi)%SPR.length];c.fillRect(-5,-1.6,10,3.2);c.restore()}}));
+/* torus UVs run once around the ring: tile the texture so sprinkles/grain keep their shape instead of stretching */
+doughT.uScale=3;frostT.forEach(t=>{t.uScale=3;t.anisotropicFilteringLevel=4});doughT.anisotropicFilteringLevel=4;
 const doughM=texM(doughT,.28),frostM=frostT.map(t=>texM(t,.3));
 const gc=new Map();
 function gradM(c,e){const key=[c.r,c.g,c.b].map(v=>v.toFixed(2)).join()+e;let m=gc.get(key);if(!m){const f=(v,k,o)=>Math.min(255,Math.round(v*255*k+o));

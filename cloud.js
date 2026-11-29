@@ -23,7 +23,24 @@ async function profile(user){
   }
   U=R;S=s.val();
 }
-const enter=()=>{C.on=true;C.name=S.name;setState('in',S.name);window.cloudApply&&cloudApply(S)};
+/* presence heartbeat: tells dashboard.html what this player is doing right now. Removed automatically on disconnect. */
+let hb=null,lastP='',lastT=0;
+const startPresence=()=>{
+  if(hb)clearInterval(hb);
+  const R=ref(db,'presence/'+U.key),dev=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?'m':'d',ok=['menu','ready','play','pause','over','shop','tutorial'];
+  F.onDisconnect(R).remove().catch(()=>{});
+  const beat=()=>{try{
+    if(!U||document.visibilityState==='hidden'&&Date.now()-lastT<60000)return;
+    const s=window.cwState?window.cwState():{st:'menu',d:0,c:0,mp:0,sk:'0'};
+    const sig=[s.st,s.mp,Math.floor(s.d/50)].join();
+    if(sig===lastP&&Date.now()-lastT<20000)return;
+    lastP=sig;lastT=Date.now();
+    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,dev,t:serverTimestamp()}).catch(()=>{});
+  }catch(_){}};
+  beat();hb=setInterval(beat,4000);
+};
+const stopPresence=()=>{if(hb)clearInterval(hb);hb=null;lastP='';if(U)F.remove(ref(db,'presence/'+U.key)).catch(()=>{})};
+const enter=()=>{C.on=true;C.name=S.name;setState('in',S.name);window.cloudApply&&cloudApply(S);startPresence()};
 
 C.signup=async(name,email,pw)=>{
   if(!/^[A-Za-z0-9_]{3,16}$/.test(name))throw {code:'app/bad-name'};
@@ -35,7 +52,7 @@ C.signup=async(name,email,pw)=>{
 };
 C.login=async(email,pw)=>{const cred=await signInWithEmailAndPassword(auth,email,pw);await profile(cred.user);enter()};
 C.reset=email=>sendPasswordResetEmail(auth,email);
-C.logout=async()=>{await signOut(auth);U=S=null;C.on=false;C.name='';setState('out');window.cloudLoggedOut&&cloudLoggedOut()};
+C.logout=async()=>{stopPresence();await signOut(auth);U=S=null;C.on=false;C.name='';setState('out');window.cloudLoggedOut&&cloudLoggedOut()};
 
 C.earn=(coins,best)=>run(async()=>{const u={};if(coins>S.coins)u.coins=coins;if(best>S.best)u.best=best;if(!Object.keys(u).length)return;u.t=serverTimestamp();try{await update(U,u);await sync()}catch(e){await refuse(e)}});
 C.buy=(kind,id,price)=>run(async()=>{const u={coins:S.coins-price,last:(kind==='boost'?'b':'s')+id};

@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cloud Whale</title>
+<link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="shortcut icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1b8fd1">
 <script>window.GFX={ready:false}</script>
 <script defer src="https://cdn.jsdelivr.net/npm/babylonjs@7.30.0/babylon.js"></script>
 <script defer src="gfx3d.js"></script>
@@ -832,14 +838,22 @@ function cloudSprite(v,w,pk){
 pk=pk||'w';const key=pk+v+'_'+Math.round(w);if(CLS[key])return CLS[key];
 const pl=CPAL[pk],P=CL[v].map(a=>[a[0]*w,a[1]*w,a[2]*w]);
 let top=1e9,bot=-1e9,lx=1e9,rx=-1e9;for(const[x,y,r]of P){top=Math.min(top,y-r);bot=Math.max(bot,y+r);lx=Math.min(lx,x-r);rx=Math.max(rx,x+r)}
-const h=bot-top,pad=4,K=3,c=document.createElement('canvas');c.width=Math.ceil((rx-lx+pad*2)*K);c.height=Math.ceil((h+pad*2)*K);
+const h=bot-top,pad=5,K=3,c=document.createElement('canvas');c.width=Math.ceil((rx-lx+pad*2)*K);c.height=Math.ceil((h+pad*2)*K);
 const q=c.getContext('2d');q.scale(K,K);q.translate(pad-lx,pad-top);
+let sd=v*131+Math.round(w)*17+7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
 const shape=()=>{q.beginPath();for(const[x,y,r]of P){q.moveTo(x+r,y);q.arc(x,y,r,0,7)}q.roundRect(lx+2,bot-h*.5,rx-lx-4,h*.5,h*.22)};
-shape();q.lineJoin='round';q.strokeStyle='rgba('+pl[3]+',.5)';q.lineWidth=2.6;q.stroke();
-const gr=q.createLinearGradient(0,top,0,bot);gr.addColorStop(0,pl[0]);gr.addColorStop(.55,pl[1]);gr.addColorStop(1,pl[2]);q.fillStyle=gr;shape();q.fill();
-q.globalCompositeOperation='source-atop';
-for(const[x,y,r]of P){const hg=q.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r*1.05);hg.addColorStop(0,'rgba(255,255,255,.95)');hg.addColorStop(.55,'rgba(255,255,255,0)');hg.addColorStop(1,'rgba('+pl[4]+',.28)');q.fillStyle=hg;q.beginPath();q.arc(x,y,r,0,7);q.fill()}
-const bg=q.createLinearGradient(0,top+h*.55,0,bot);bg.addColorStop(0,'rgba('+pl[4]+',0)');bg.addColorStop(1,'rgba('+pl[4]+',.45)');q.fillStyle=bg;q.fillRect(lx-2,top,rx-lx+4,h);
+/* 1. outline sits behind the fill, so only its outer half shows */
+shape();q.lineJoin='round';q.strokeStyle='rgba('+pl[3]+',.55)';q.lineWidth=3;q.stroke();
+/* 2. ONE silhouette fill, so no seams where lumps overlap */
+const gr=q.createLinearGradient(0,top,0,bot);gr.addColorStop(0,pl[0]);gr.addColorStop(.5,pl[1]);gr.addColorStop(1,pl[2]);q.fillStyle=gr;shape();q.fill();
+q.save();shape();q.clip();
+/* 3. soft lit domes: every gradient fades to fully clear at its rim, so nothing can draw an edge */
+for(const[x,y,r]of P){const hg=q.createRadialGradient(x-r*.3,y-r*.45,0,x-r*.3,y-r*.45,r*.95);hg.addColorStop(0,'rgba(255,255,255,.85)');hg.addColorStop(.6,'rgba(255,255,255,.22)');hg.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=hg;q.fillRect(x-r*1.3,y-r*1.45,r*2.6,r*2.6)}
+/* 4. one cool belly shadow + warm bounce light along the base */
+const bg=q.createLinearGradient(0,top+h*.45,0,bot);bg.addColorStop(0,'rgba('+pl[4]+',0)');bg.addColorStop(.8,'rgba('+pl[4]+',.38)');bg.addColorStop(1,'rgba('+pl[4]+',.18)');q.fillStyle=bg;q.fillRect(lx-2,top,rx-lx+4,h+2);
+/* 5. cotton grain: tiny soft puffs, light and shaded */
+for(let i=0;i<Math.round(w*.9);i++){const x=lx+R()*(rx-lx),y=top+R()*h,r=.8+R()*2.1,lit=R()<.55,gg=q.createRadialGradient(x,y,0,x,y,r);gg.addColorStop(0,lit?'rgba(255,255,255,.42)':'rgba('+pl[4]+',.1)');gg.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=gg;q.fillRect(x-r,y-r,r*2,r*2)}
+q.restore();
 return CLS[key]={c,pad,lx,top,w:c.width/K,h:c.height/K,H:h};
 }
 function cloudObj(o){
@@ -1362,7 +1376,17 @@ g.save();g.translate(520,150);g.rotate(t*.12);donut(0,0,1.7,2);g.restore();
 g.save();g.translate(250,40);g.rotate(.5);donut(0,0,1.2,1);g.restore();
 }
 g.save();g.translate(0,cam);
-function rock(o){g.save();g.translate(o.x,o.y);g.rotate(o.rot||0);g.beginPath();for(let i=0;i<9;i++){const a=i/9*Math.PI*2,r=17+((i*37+(o.ph*7|0))%7);g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();const gr=g.createRadialGradient(-6,-7,2,0,0,24);gr.addColorStop(0,'#b9b3ad');gr.addColorStop(1,'#4a4550');g.fillStyle=gr;g.fill();g.strokeStyle='#2b2733';g.lineWidth=2;g.stroke();g.fillStyle='rgba(40,35,45,.45)';for(const[x,y,r]of[[-4,3,4],[6,-5,3],[5,7,2.5]]){g.beginPath();g.arc(x,y,r,0,7);g.fill()}g.restore()}
+function rock(o){const n=9,ph=o.ph*7|0,pts=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,r=17+((i*37+ph)%7);pts.push([Math.cos(a)*r,Math.sin(a)*r])}
+g.save();g.translate(o.x,o.y);g.rotate(o.rot||0);
+g.beginPath();pts.forEach(p=>g.lineTo(p[0],p[1]));g.closePath();const gr=g.createRadialGradient(-7,-8,2,0,0,26);gr.addColorStop(0,'#cfc8c0');gr.addColorStop(.55,'#8a838a');gr.addColorStop(1,'#3d3946');g.fillStyle=gr;g.fill();
+g.save();g.clip();
+/* lit / shaded facets fanned from a centre point */
+for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n],mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,lit=-(mx*.6+my*.8)/22;g.beginPath();g.moveTo(-1,1);g.lineTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.closePath();g.fillStyle=lit>0?'rgba(255,248,235,'+Math.min(.34,lit*.4)+')':'rgba(15,10,30,'+Math.min(.42,-lit*.5)+')';g.fill()}
+g.strokeStyle='rgba(25,20,35,.5)';g.lineWidth=.9;g.beginPath();g.moveTo(-6,-2);g.lineTo(-1,3);g.lineTo(3,8);g.moveTo(-1,3);g.lineTo(7,2);g.stroke();
+g.fillStyle='rgba(30,25,40,.38)';for(const[x,y,r]of[[-4,5,3.6],[7,-5,2.8],[5,8,2.2],[-9,-7,2]]){g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.arc(x-.8,y-.9,r*.55,0,7);g.fill();g.fillStyle='rgba(30,25,40,.38)'}
+g.restore();
+g.beginPath();pts.forEach(p=>g.lineTo(p[0],p[1]));g.closePath();g.strokeStyle='#2b2733';g.lineWidth=2;g.lineJoin='round';g.stroke();
+g.restore()}
 function tail(x,y,dx,dy,w,c1){const gr=g.createLinearGradient(x,y,x+dx,y+dy);gr.addColorStop(0,c1);gr.addColorStop(1,'rgba(255,255,255,0)');g.strokeStyle=gr;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(x+dx,y+dy);g.stroke()}
 function meteor(o){g.save();g.globalCompositeOperation='lighter';const mg=g.createRadialGradient(o.x,o.y,2,o.x,o.y,30);mg.addColorStop(0,'rgba(255,170,70,.55)');mg.addColorStop(1,'rgba(255,100,20,0)');g.fillStyle=mg;g.fillRect(o.x-30,o.y-30,60,60);tail(o.x,o.y,70,-52,12,'rgba(255,120,30,.55)');g.restore();tail(o.x,o.y,50,-38,9,'rgba(255,150,40,.9)');sph(o.x,o.y,9,'#ffd9a0','#a0603a','#3a2418')}
 function cmt(o){g.save();g.globalCompositeOperation='lighter';const cg=g.createRadialGradient(o.x,o.y,2,o.x,o.y,34);cg.addColorStop(0,'rgba(180,235,255,.6)');cg.addColorStop(1,'rgba(80,170,255,0)');g.fillStyle=cg;g.fillRect(o.x-34,o.y-34,68,68);g.restore();tail(o.x,o.y,110,0,12,'rgba(160,230,255,.9)');tail(o.x,o.y,80,6,6,'rgba(255,255,255,.8)');sph(o.x,o.y,10,'#ffffff','#bfeaff','#4a90c8')}
@@ -1503,6 +1527,8 @@ const cx=oRestart.x+oRestart.w/2,cy=oRestart.y+oRestart.h/2;g.strokeStyle='#4a1a
 }
 }
 try{document.fonts.load('700 20px Fredoka')}catch(e){}
+/* read-only snapshot for the presence heartbeat in cloud.js (feeds dashboard.html) */
+window.cwState=()=>({st:tut&&st==='play'?'tutorial':st,d:Math.max(0,Math.round(dist||0)),c:runCoins|0,mp:MP.on?1:0,sk:String(skin)});
 reset();cam=0;fit();window.focus();cv.focus();
 function loop(n){const dt=Math.max(0,Math.min(.033,(n-last)/1000));last=n;const n2=Math.max(1,Math.ceil(dt/(1/120)));for(let i=0;i<n2;i++)update(dt/n2);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
