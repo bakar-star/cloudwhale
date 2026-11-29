@@ -263,6 +263,9 @@ skin=owned.includes(+d.skin)?+d.skin:0;tutDone=!!d.tut;if(tutDone&&tut)tut=null;
 if(refused)toast={s:'Server kept the saved progress',l:2.2};
 }
 function cloudAuth(state,name){authState=state;acctName=name||''}
+/* if cloud.js never loads (opened from disk, blocked, offline) don't hang on 'Connecting…': fall back to offline play */
+setTimeout(()=>{if(authState==='pending'&&!window.cloud)authState='off'},5000); /* cloud.js never ran */
+setTimeout(()=>{if(authState==='pending')authState='off'},20000); /* last resort if Firebase hangs */
 function cloudLoggedOut(){authState='out';acctName='';cloudOn=false;coins=0;best=0;owned=[0];ownedB=[];skin=0;save();toast={s:'Logged out',l:1.6}}
 const ERR={'auth/email-already-in-use':'That email already has an account. Try logging in.','auth/invalid-email':'That email does not look right.','auth/weak-password':'Password needs at least 6 characters.','auth/missing-password':'Enter a password.','auth/invalid-credential':'Wrong email or password.','auth/user-not-found':'No account with that email.','auth/wrong-password':'Wrong email or password.','auth/too-many-requests':'Too many tries. Wait a bit and retry.','auth/network-request-failed':'No connection. Check your internet.','auth/operation-not-allowed':'Email sign-in is not switched on in Firebase yet.','app/name-taken':'That username is taken. Pick another.','app/bad-name':'Username: 3 to 16 letters, numbers or _','app/no-name':'Account has no username.'};
 const $a=i=>document.getElementById(i);
@@ -1547,6 +1550,6 @@ addEventListener('keydown',e=>{if(!gone){e.stopImmediatePropagation();e.preventD
 tick()})();
 </script>
 <script type="module" src="js/mp.js"></script>
-<script type="module" src="js/cloud.js"></script>
+<script type="module" src="js/cloud.js" onerror="if(authState==='pending')authState='off'"></script>
 </body>
 </html>

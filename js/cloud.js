@@ -6,6 +6,8 @@ const setState=(s,n)=>{C.state=s;window.cloudAuth&&cloudAuth(s,n)};
 let F;try{F=await import('./fb.js')}catch(e){console.warn('cloud: firebase unavailable',e);setState('off');return}
 const {db,auth,ref,get,set,update,serverTimestamp,authReady,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile,sendPasswordResetEmail}=F;
 let S=null,U=null,q=Promise.resolve();
+/* a username claim is one atomic write: usernames/<name> + claimed/<uid> (the rules allow one claim per account) */
+const claim=(name,uid)=>update(ref(db),{['usernames/'+name.toLowerCase()]:uid,['claimed/'+uid]:name.toLowerCase()});
 const need=()=>{if(!U)throw {code:'app/signed-out'}};
 const sync=async()=>{S=(await get(U)).val();return S};
 const run=fn=>{const p=q.then(()=>{need();return fn()});q=p.catch(()=>{});return p};
@@ -17,7 +19,7 @@ async function profile(user){
   if(!s.exists()){
     const name=user.displayName;if(!name)throw {code:'app/no-name'};
     const cl=ref(db,'usernames/'+name.toLowerCase()),c=await get(cl);
-    if(!c.exists())await set(cl,user.uid);else if(c.val()!==user.uid)throw {code:'app/name-taken'};
+    if(!c.exists()){try{await claim(name,user.uid)}catch(e){throw {code:'app/name-taken'}}}else if(c.val()!==user.uid)throw {code:'app/name-taken'};
     await set(R,{name,coins:0,best:0,skin:'0',owned:{0:true},t:serverTimestamp(),joined:serverTimestamp(),tut:false});
     s=await get(R);
   }
@@ -28,12 +30,14 @@ async function profile(user){
   if(Object.keys(fix).length){try{await update(R,fix);s=await get(R)}catch(e){console.warn('cloud: could not repair profile',e)}}
   U=R;S=s.val();
 }
-/* presence heartbeat: tells dashboard.html what this player is doing right now. Removed automatically on disconnect. */
-let hb=null,lastP='',lastT=0;
+/* presence heartbeat: tells the dashboard site what this player is doing right now. Removed automatically on disconnect. */
+let hb=null,lastP='',lastT=0,unConn=null;
 const startPresence=()=>{
   if(hb)clearInterval(hb);
   const R=ref(db,'presence/'+U.key),dev=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?'m':'d',ok=['menu','ready','play','pause','over','shop','tutorial'];
-  F.onDisconnect(R).remove().catch(()=>{});
+  /* onDisconnect is one-shot: re-arm it every time the connection comes back, or a blip leaves a ghost player */
+  if(unConn)unConn();
+  unConn=F.onValue(ref(db,'.info/connected'),s=>{if(s.val())F.onDisconnect(R).remove().catch(()=>{})});
   const beat=()=>{try{
     if(!U||document.visibilityState==='hidden'&&Date.now()-lastT<60000)return;
     const s=window.cwState?window.cwState():{st:'menu',d:0,c:0,mp:0,sk:'0',b:0,co:0};
@@ -44,13 +48,13 @@ const startPresence=()=>{
   }catch(_){}};
   beat();hb=setInterval(beat,2000);
 };
-const stopPresence=()=>{if(hb)clearInterval(hb);hb=null;lastP='';if(U)F.remove(ref(db,'presence/'+U.key)).catch(()=>{})};
+const stopPresence=()=>{if(hb)clearInterval(hb);hb=null;lastP='';if(unConn){unConn();unConn=null}if(U)F.remove(ref(db,'presence/'+U.key)).catch(()=>{})};
 const enter=()=>{C.on=true;C.name=S.name;setState('in',S.name);window.cloudApply&&cloudApply(S);startPresence()};
 
 C.signup=async(name,email,pw)=>{
   if(!/^[A-Za-z0-9_]{3,16}$/.test(name))throw {code:'app/bad-name'};
   const cred=await createUserWithEmailAndPassword(auth,email,pw);
-  try{await set(ref(db,'usernames/'+name.toLowerCase()),cred.user.uid)}
+  try{await claim(name,cred.user.uid)}
   catch(e){await cred.user.delete().catch(()=>{});throw {code:'app/name-taken'}}
   await updateProfile(cred.user,{displayName:name});
   await profile(cred.user);enter();
