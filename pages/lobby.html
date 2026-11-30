@@ -12,17 +12,26 @@
 <style>
 :root{--ink:#134d68;--pur:#8a2ee0;--pur2:#5b1fa8;--gold:#ffcf1f;--panel:#1f86d4;--panel2:#0b4f8a}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%}
-body{font-family:Fredoka,"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;font-weight:500;color:#fff;
- background:linear-gradient(#1fc6ea 0%,#8fe0f5 45%,#1286ad 46%,#0a4468 75%,#062a45 100%) fixed;
- min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;
- padding-top:max(24px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}
-h1{margin:0 0 18px;text-align:center;font-weight:700;font-size:clamp(40px,11vw,68px);line-height:.95;color:var(--gold);
- -webkit-text-stroke:8px #6b3a0c;paint-order:stroke fill;transform:rotate(-3deg);letter-spacing:1px}
-h1 small{display:block;font-size:.42em;color:#fff;-webkit-text-stroke:5px var(--ink);transform:none;margin-top:6px}
-.card{width:min(420px,100%);background:var(--panel);border:4px solid #fff;border-radius:22px;padding:22px 20px;
- box-shadow:0 7px 0 var(--panel2),0 18px 30px rgba(0,30,60,.35);display:flex;flex-direction:column;gap:14px}
+html,body{height:100%;margin:0;overflow:hidden;background:#0a4468}
+body{font-family:Fredoka,"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;font-weight:500;color:#fff;-webkit-tap-highlight-color:transparent}
+/* Always landscape: held upright, the whole stage is rotated 90deg (same approach as the game itself).
+   Sizes use vmin (the short side), so the layout is the same in both orientations. */
+#stage{position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;
+ background:linear-gradient(#1fc6ea 0%,#8fe0f5 45%,#1286ad 46%,#0a4468 75%,#062a45 100%);
+ padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+@media (orientation:portrait){#stage{inset:auto;left:50%;top:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg)}}
+.wrap{margin:auto;width:min(1000px,100%);display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:center;gap:clamp(16px,4vmin,44px)}
+header{display:flex;flex-direction:column;align-items:center;gap:clamp(10px,3vmin,22px)}
+main{display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0}
+h1{margin:0;text-align:center;font-weight:700;font-size:clamp(34px,13vmin,72px);line-height:.95;color:var(--gold);
+ -webkit-text-stroke:clamp(5px,1.6vmin,8px) #6b3a0c;paint-order:stroke fill;transform:rotate(-3deg);letter-spacing:1px}
+h1 small{display:block;font-size:.42em;color:#fff;-webkit-text-stroke:clamp(3px,1vmin,5px) var(--ink);transform:none;margin-top:6px}
+.card{width:min(440px,100%);background:var(--panel);border:4px solid #fff;border-radius:22px;padding:clamp(14px,3.2vmin,22px) clamp(14px,3vmin,20px);
+ box-shadow:0 7px 0 var(--panel2),0 18px 30px rgba(0,30,60,.35);display:flex;flex-direction:column;gap:clamp(10px,2.4vmin,14px)}
+#lobby{width:min(660px,100%);display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:clamp(14px,3vmin,22px);align-items:start}
+.lcol{display:flex;flex-direction:column;gap:clamp(10px,2.4vmin,14px);min-width:0}
 label{font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#d9f1ff}
+.plh{display:flex;align-items:center;justify-content:space-between}.cnt{font-size:13px;font-weight:700;color:#fff;background:rgba(0,20,40,.35);border-radius:9px;padding:2px 9px}
 input{width:100%;font:inherit;font-weight:700;font-size:18px;padding:12px 14px;border-radius:14px;border:3px solid #bfeaf5;background:#fff;color:var(--ink);outline:none}
 input:focus{border-color:var(--gold)}
 input::placeholder{color:#8bb3c4;font-weight:500}
@@ -33,25 +42,56 @@ input::placeholder{color:#8bb3c4;font-weight:500}
 .btn:disabled{opacity:.55;cursor:default}
 .btn.gold{background:linear-gradient(#ffd45a,#ffbe2e);box-shadow:0 5px 0 #c98a10;text-shadow:0 2px 0 #a86a00}
 .btn.gold:active:not(:disabled){box-shadow:0 1px 0 #c98a10}
-.row{display:flex;gap:10px}.row>*{flex:1}
+.btn.ghost{background:rgba(255,255,255,.18);box-shadow:0 5px 0 rgba(0,30,60,.25);text-shadow:none;font-size:16px;padding:10px 14px}
+.btn.ghost:active:not(:disabled){box-shadow:0 1px 0 rgba(0,30,60,.25)}
 .or{display:flex;align-items:center;gap:10px;color:#d9f1ff;font-size:14px}.or:before,.or:after{content:"";flex:1;height:2px;background:rgba(255,255,255,.35);border-radius:2px}
 .code{background:rgba(0,20,40,.35);border-radius:16px;padding:10px;text-align:center}
-.code b{display:block;font-size:46px;letter-spacing:10px;color:var(--gold);-webkit-text-stroke:5px #6b3a0c;paint-order:stroke fill;padding-left:10px}
+.code b{display:block;font-size:clamp(34px,10vmin,46px);letter-spacing:10px;color:var(--gold);-webkit-text-stroke:5px #6b3a0c;paint-order:stroke fill;padding-left:10px}
 .code span{font-size:13px;color:#d9f1ff}
 ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-li{display:flex;align-items:center;gap:10px;background:#fff;color:var(--ink);font-weight:700;font-size:18px;padding:9px 12px;border-radius:14px}
+li{display:flex;align-items:center;gap:10px;background:#fff;color:var(--ink);font-weight:700;font-size:18px;padding:9px 12px;border-radius:14px;min-width:0}
+li .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li em,li .you{flex:none}
 li i{width:14px;height:14px;border-radius:50%;flex:none;background:var(--c);box-shadow:inset -2px -2px 0 rgba(0,0,0,.2)}
 li em{margin-left:auto;font-style:normal;font-size:12px;color:#fff;background:#ff5a8a;border-radius:9px;padding:2px 8px}
+li .you{font-size:11px;color:#fff;background:var(--panel);border-radius:9px;padding:2px 7px}
+li.empty{background:rgba(255,255,255,.16);color:#d9f1ff;font-weight:500;border:2px dashed rgba(255,255,255,.45)}
+li.empty i{background:transparent;border:2px dashed #d9f1ff;box-shadow:none}
 .seg{display:flex;background:rgba(0,20,40,.35);border-radius:16px;padding:4px;gap:4px}
 .seg button{flex:1;font:inherit;font-weight:700;font-size:15px;color:#d9f1ff;background:transparent;border:0;border-radius:12px;padding:10px 6px;cursor:pointer}
 .seg button.on{background:#fff;color:var(--ink)}
 .hint{text-align:center;color:#d9f1ff;font-size:14px;min-height:1.3em}
-#msg{min-height:22px;margin-top:14px;font-weight:700;color:#fff;background:rgba(255,90,90,.9);padding:8px 16px;border-radius:12px;display:none}
-.back{margin-top:16px;color:#fff;font-weight:700;text-decoration:none;background:rgba(0,30,60,.4);padding:8px 16px;border-radius:12px}
+#msg{min-height:22px;font-weight:700;color:#fff;background:rgba(255,90,90,.9);padding:8px 16px;border-radius:12px;display:none;text-align:center}
+.back{color:#fff;font-weight:700;text-decoration:none;background:rgba(0,30,60,.4);padding:8px 16px;border-radius:12px}
+.back:hover{background:rgba(0,30,60,.55)}
 .hide{display:none!important}
+/* compact: short screens (phones held sideways) */
+@media (max-width:480px),(max-height:480px){
+ .card{border-width:3px;border-radius:18px;padding:12px 14px;gap:9px}
+ .btn{font-size:17px;padding:10px 14px}.btn.ghost{font-size:14px;padding:8px 12px}
+ input{font-size:16px;padding:9px 12px}#cd{font-size:20px}
+ li{font-size:15px;padding:6px 10px}ul{gap:6px}
+ .code{padding:8px}.code b{-webkit-text-stroke:4px #6b3a0c;font-size:clamp(26px,9vmin,36px);letter-spacing:6px;padding-left:6px}
+ .or{display:none}.seg button{padding:8px 4px;font-size:14px}
+}
+/* very short screens (small phones held sideways): everything tighter, host controls on one row */
+@media (max-height:380px),(max-width:380px){
+ #stage{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .wrap{grid-template-columns:minmax(0,.5fr) minmax(0,1.5fr);gap:12px}
+ h1{font-size:clamp(26px,11vmin,40px)}h1 small{display:none}
+ .back{padding:6px 10px;font-size:13px}
+ #lobby{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+ #stage.inroom h1{display:none}#stage.inroom .wrap{grid-template-columns:auto minmax(0,1fr)}
+ li{font-size:14px;padding:5px 8px;gap:8px}ul{gap:5px}
+ li em,li .you{font-size:10px;padding:1px 6px}
+ li.empty .w{font-size:0}li.empty .w:after{content:"Open slot";font-size:13px}
+ #hostui{gap:6px!important}#hostui label,#mh{display:none}#hostui .btn{padding:8px 14px}
+ .seg button{padding:7px 4px;font-size:13px}label{font-size:11px}
+}
 </style></head><body>
-<h1>CLOUD<br>WHALE<small>MULTIPLAYER</small></h1>
-
+<div id="stage"><div class="wrap">
+<header><h1>CLOUD<br>WHALE<small>MULTIPLAYER</small></h1><a class="back" href="../index.html">← Back to game</a></header>
+<main>
 <div class="card" id="start">
   <div class="hint" style="color:#fff">Playing as <b id="who" style="color:var(--gold)"></b></div>
   <button class="btn gold" id="mk">Create room</button>
@@ -66,20 +106,25 @@ li em{margin-left:auto;font-style:normal;font-size:12px;color:#fff;background:#f
 </div>
 
 <div class="card hide" id="lobby">
-  <div class="code"><span>ROOM CODE</span><b id="code"></b><span>Share this with your friends</span></div>
-  <div><label>Players</label></div>
-  <ul id="ls"></ul>
-  <div id="hostui" class="hide" style="display:flex;flex-direction:column;gap:12px">
-    <div><label>Mode</label>
-      <div class="seg" id="seg"><button data-m="race" class="on">Race</button><button data-m="last">Last whale</button></div>
-      <div class="hint" id="mh">Furthest whale wins</div></div>
-    <button class="btn" id="go">Start game</button>
+  <div class="lcol">
+    <div class="code"><span>ROOM CODE</span><b id="code"></b><span>Share this with your friends</span></div>
+    <button class="btn ghost" id="cp" type="button">Copy code</button>
   </div>
-  <div class="hint hide" id="wait">Waiting for the host to start…</div>
+  <div class="lcol">
+    <div class="plh"><label>Players</label><span class="cnt" id="cnt"></span></div>
+    <ul id="ls"></ul>
+    <div id="hostui" class="hide" style="display:flex;flex-direction:column;gap:12px">
+      <div><label>Mode</label>
+        <div class="seg" id="seg"><button data-m="race" class="on">Race</button><button data-m="last">Last whale</button></div>
+        <div class="hint" id="mh">Furthest whale wins</div></div>
+      <button class="btn" id="go">Start game</button>
+    </div>
+    <div class="hint hide" id="wait">Waiting for the host to start…</div>
+  </div>
 </div>
 
 <div id="msg"></div>
-<a class="back" href="../index.html">← Back to game</a>
+</main></div></div>
 
 <script type="module">
 const $=i=>document.getElementById(i),MAX=4;let id='';
@@ -104,13 +149,16 @@ document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{mode=b.datase
 async function enter(code,h){
   room=code;host=h;
   const L=R(`lobby/${id}`);await set(L,{n:name,t:Date.now()});onDisconnect(L).remove();
-  $('start').classList.add('hide');$('lobby').classList.remove('hide');$('code').textContent=room;
+  $('start').classList.add('hide');$('lobby').classList.remove('hide');$('stage').classList.add('inroom');$('code').textContent=room;
   $('hostui').classList.toggle('hide',!h);$('wait').classList.toggle('hide',h);
   onValue(R('lobby'),s=>{names=s.val()||{};const e=Object.entries(names).sort((a,b)=>a[1].t-b[1].t);
-    $('ls').innerHTML=e.map(([k,v],i)=>`<li><i style="--c:${COL[i%4]}"></i>${clean(v.n)}${i===0?'<em>HOST</em>':''}</li>`).join('')});
+    $('cnt').textContent=e.length+' / '+MAX;
+    $('ls').innerHTML=e.map(([k,v],i)=>`<li><i style="--c:${COL[i%4]}"></i><span class="nm">${clean(v.n)}</span>${k===id?'<span class="you">YOU</span>':''}${i===0?'<em>HOST</em>':''}</li>`).join('')+
+      Array.from({length:Math.max(0,MAX-e.length)},()=>'<li class="empty"><i></i><span class="w">Waiting for player…</span></li>').join('')});
   onValue(R('meta'),s=>{if(s.val()&&!went){went=true;
     location.href=`../index.html?room=${room}&me=${id}&n=${encodeURIComponent(name)}${host?'&host=1':''}`}});
 }
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText(room);$('cp').textContent='Copied!'}catch(e){$('cp').textContent=room}setTimeout(()=>$('cp').textContent='Copy code',1400)};
 $('mk').onclick=async()=>{$('mk').disabled=true;
   try{const code=Math.random().toString(36).slice(2,6).toUpperCase();await remove(ref(db,`rooms/${code}`));await enter(code,true)}
   catch(e){err('Could not create room');console.error(e)}$('mk').disabled=false};

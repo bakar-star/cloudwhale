@@ -9,12 +9,6 @@ let S=null,U=null,q=Promise.resolve();
 /* a username claim is one atomic write: usernames/<name> + claimed/<uid> (the rules allow one claim per account) */
 const claim=(name,uid)=>update(ref(db),{['usernames/'+name.toLowerCase()]:uid,['claimed/'+uid]:name.toLowerCase()});
 const need=()=>{if(!U)throw {code:'app/signed-out'}};
-/* tiny on-screen status so you can SEE whether this device is syncing with the dashboard */
-let badgeEl=null,badgeTxt='',savedAt='';
-const badge=(txt,ok)=>{try{if(badgeTxt===txt)return;badgeTxt=txt;
-  if(!badgeEl){if(!txt)return;badgeEl=document.createElement('div');badgeEl.id='cloudBadge';badgeEl.style.cssText='position:fixed;left:8px;bottom:6px;z-index:9;font:600 11px system-ui,sans-serif;padding:2px 9px;border-radius:9px;background:rgba(0,0,0,.4);pointer-events:none';document.body.appendChild(badgeEl)}
-  badgeEl.style.display=txt?'':'none';badgeEl.style.color=ok?'#9dffb0':'#ffb3a8';badgeEl.textContent=txt}catch(_){}};
-const status=ok=>badge(ok?'\u25cf live'+(savedAt?' \u00b7 saved '+savedAt:''):'\u25cf not syncing',ok);
 const sync=async()=>{S=(await get(U)).val();return S};
 const run=fn=>{const p=q.then(()=>{need();return fn()});q=p.catch(()=>{});return p};
 /* A denied write is either a rules problem or a stale sign-in (expired ID token / connection that lost its auth).
@@ -74,13 +68,13 @@ const startPresence=()=>{
     if(sig===lastP&&Date.now()-lastT<20000)return;
     autosave(s);
     lastP=sig;lastT=Date.now();
-    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()}).then(()=>{pauseTo=0;warned=false;status(true)}).catch(async e=>{pauseTo=Date.now()+60000;status(false);if(!isDenied(e))return;
+    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()}).then(()=>{pauseTo=0;warned=false}).catch(async e=>{pauseTo=Date.now()+60000;if(!isDenied(e))return;
       if(Date.now()-lastRe>300000){const r=await reauth('presence denied');if(r==='ok'){pauseTo=Date.now()+3000;return}}
       if(!warned){warned=true;console.warn('presence still refused after re-auth: this is the database RULES (retrying every 60s). Open pages/diagnose.html while signed in.',e&&e.code)}});
   }catch(_){}};
   beat();hb=setInterval(beat,2000);
 };
-const stopPresence=()=>{badge('');if(hb)clearInterval(hb);hb=null;lastP='';if(unConn){unConn();unConn=null}if(U)F.remove(ref(db,'presence/'+U.key)).catch(()=>{})};
+const stopPresence=()=>{if(hb)clearInterval(hb);hb=null;lastP='';if(unConn){unConn();unConn=null}if(U)F.remove(ref(db,'presence/'+U.key)).catch(()=>{})};
 const enter=()=>{C.on=true;C.name=S.name;setState('in',S.name);window.cloudApply&&cloudApply(S);startPresence()};
 
 C.signup=async(name,email,pw)=>{
@@ -95,7 +89,7 @@ C.login=async(email,pw)=>{const cred=await signInWithEmailAndPassword(auth,email
 C.reset=email=>sendPasswordResetEmail(auth,email);
 C.logout=async()=>{stopPresence();U=S=null;await signOut(auth);C.on=false;C.name='';setState('out');window.cloudLoggedOut&&cloudLoggedOut()};
 
-C.earn=(coins,best)=>run(async()=>{const u={};if(coins>S.coins)u.coins=coins;if(best>S.best)u.best=best;if(!Object.keys(u).length)return;u.t=serverTimestamp();try{await withRetry(()=>update(U,u));await sync();savedAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});status(true)}catch(e){status(false);
+C.earn=(coins,best)=>run(async()=>{const u={};if(coins>S.coins)u.coins=coins;if(best>S.best)u.best=best;if(!Object.keys(u).length)return;u.t=serverTimestamp();try{await withRetry(()=>update(U,u));await sync()}catch(e){
   if(isDenied(e)&&!authOk){console.warn('cloud: save not accepted because the sign-in is stale; keeping your progress on this device and retrying');throw e}
   if(isDenied(e))console.warn('cloud: still denied after re-auth, so the database RULES refuse this save:',u);
   await refuse(e)}});

@@ -62,6 +62,18 @@ canvas{width:min(100vw,calc(100dvh*16/9));aspect-ratio:16/9;display:block;outlin
 #load .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff8fb8);border-radius:12px;transition:width .15s}
 #load button{margin-top:18px;font:700 22px "Fredoka","Trebuchet MS",sans-serif;color:#134d68;background:#ffd23f;border:4px solid #134d68;border-radius:18px;padding:12px 34px;box-shadow:0 6px 0 #134d68;cursor:pointer;display:none;animation:ldPulse .8s ease-in-out infinite alternate}
 @keyframes ldPulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+/* loading screen: always landscape. Held upright, the screen is rotated 90deg (same trick as the game canvas).
+   Sizes use vmin (= the short side) so the layout is identical in both orientations and fits any screen. */
+#load{container-type:size}
+@media (orientation:portrait){#load{inset:auto;left:50%;top:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg)}}
+#load .box{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:clamp(16px,5vmin,48px);width:min(88%,760px);text-align:left}
+#load .dn{grid-column:1;grid-row:1/span 4;margin:0;width:clamp(64px,30vmin,140px);height:clamp(64px,30vmin,140px)}
+#load .box>:not(.dn){grid-column:2}
+#load h1{margin:0 0 4px;font-size:clamp(28px,11vmin,64px);line-height:1}
+#load .sub{font-size:clamp(13px,4vmin,18px);margin-bottom:clamp(8px,3vmin,18px)}
+#load .bar{height:clamp(12px,3.4vmin,16px)}
+#load button{justify-self:start;margin-top:clamp(8px,3vmin,18px);font-size:clamp(17px,6vmin,24px);padding:.4em 1.5em}
+@supports (width:1cqw){@keyframes ldDrift{from{transform:translateX(-30cqw)}to{transform:translateX(130cqw)}}}
 </style>
 </head>
 <body>
@@ -1544,7 +1556,9 @@ function target(){const m=performance.now()-t0;let v=.12+Math.min(.3,m/6000);if(
 function tick(){if(gone)return;const m=performance.now()-t0,tg=target(),force=m>9000;p+=((force?1:tg)-p)*.08;fill.style.width=(p*100).toFixed(1)+'%';
  tip.textContent=ready?'Ready when you are!':tips[Math.min(tips.length-2,(m/1100)|0)];
  if(!ready&&p>.97&&m>1800){ready=true;go.style.display='inline-block';fill.style.width='100%'}requestAnimationFrame(tick)}
-function dismiss(){if(!ready||gone)return;gone=true;try{audio();sfx.star()}catch(e){}L.classList.add('out');setTimeout(()=>L.remove(),700)}
+function dismiss(){if(!ready||gone)return;gone=true;try{audio();sfx.star()}catch(e){}
+ /* touch devices: go fullscreen and lock landscape where the browser allows it (silently ignored elsewhere) */
+ try{if(matchMedia('(pointer:coarse)').matches){const el=document.documentElement;Promise.resolve(el.requestFullscreen?el.requestFullscreen():0).catch(()=>{}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}}catch(e){}L.classList.add('out');setTimeout(()=>L.remove(),700)}
 for(const ev of['pointerdown','mousedown','touchstart','click'])L.addEventListener(ev,e=>{e.stopPropagation();if(ev==='click'||ev==='touchstart')dismiss()},{passive:true});
 addEventListener('keydown',e=>{if(!gone){e.stopImmediatePropagation();e.preventDefault();dismiss()}},true);
 tick()})();
