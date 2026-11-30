@@ -6,23 +6,28 @@ if(/[?&]2d=1/.test(location.search)||!window.BABYLON){console.warn('gfx3d: Babyl
 const B=BABYLON,W=640,H=360,cv=document.getElementById('b');
 const fail=e=>{console.warn('gfx3d: falling back to 2D',e);G.ready=false;G.done=true;if(cv)cv.style.display='none'};
 try{
-const eng=new B.Engine(cv,false,{stencil:false,alpha:true,antialias:false,powerPreference:'high-performance'},false);
+const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+/* Keep the original 640x360 game layer, but use real edge smoothing on capable devices. */
+const eng=new B.Engine(cv,false,{stencil:false,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false},false);
 cv.addEventListener('webglcontextlost',()=>fail('context lost'));
 const sc=new B.Scene(eng);sc.clearColor=new B.Color4(0,0,0,0);sc.skipPointerMovePicking=true;sc.autoClearDepthAndStencil=true;
 const cam=new B.FreeCamera('cam',new B.Vector3(W/2,-H/2,-200),sc);cam.setTarget(new B.Vector3(W/2,-H/2,0));
 cam.mode=B.Camera.ORTHOGRAPHIC_CAMERA;cam.orthoLeft=-W/2;cam.orthoRight=W/2;cam.orthoTop=H/2;cam.orthoBottom=-H/2;cam.minZ=1;cam.maxZ=400;
 const hl=new B.HemisphericLight('h',new B.Vector3(0,1,-.6),sc);hl.intensity=.75;
-const dl=new B.DirectionalLight('d',new B.Vector3(.35,-.55,1),sc);dl.intensity=.9;
+const dl=new B.DirectionalLight('d',new B.Vector3(.35,-.55,1),sc);dl.intensity=1.05;
+/* A restrained glow pass gives the existing collectible materials a soft arcade-game bloom.
+   It is optional: unsupported devices keep the original renderer without losing gameplay. */
+let glow=null;try{glow=new B.GlowLayer('cwGlow',sc,{blurKernelSize:mobile?16:32});glow.intensity=.38}catch(e){console.warn('gfx3d: glow disabled',e)}
 const VS='precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;varying vec2 vUV;void main(){vUV=uv;gl_Position=worldViewProjection*vec4(position,1.);}';
 function shader(name,fs,uni){B.Effect.ShadersStore[name+'VertexShader']=VS;B.Effect.ShadersStore[name+'FragmentShader']=fs;
  const m=new B.ShaderMaterial(name,sc,{vertex:name,fragment:name},{attributes:['position','uv'],uniforms:['worldViewProjection'].concat(uni)});
  m.backFaceCulling=false;m.onError=(e,err)=>fail(err);return m}
 /* animated sea with caustics */
-const seaM=shader('cwsea','precision mediump float;varying vec2 vUV;uniform float time,bgx;'+
+const seaM=shader('cwsea','precision mediump float;varying vec2 vUV;uniform float time,bgx;uniform vec3 botCol;'+
 'void main(){float x=vUV.x*660.-10.,py=(1.-vUV.y)*400.;float wave=8.+sin(x*.03+time*2.+bgx*.008)*4.;float dp=(py-wave)/290.;'+
-'float a=smoothstep(0.,1.5,py-wave);vec3 col=mix(vec3(.10,.62,.77),vec3(.02,.16,.27),smoothstep(0.,1.,dp));'+
+'float a=smoothstep(0.,1.5,py-wave);vec3 col=mix(vec3(.10,.62,.77),vec3(.02,.16,.27),smoothstep(0.,1.,dp));col=mix(col,botCol*vec3(.48,.72,.92),.22);'+
 'float cs=sin(x*.05+time)+sin(py*.07-time*1.3)+sin((x+py)*.04+time*.7);col+=pow(max(0.,cs/3.),3.)*(1.-clamp(dp,0.,1.))*.28*vec3(.6,1.,1.);'+
-'float fo=smoothstep(5.,0.,py-wave)*(.55+.45*sin(x*.45+time*3.)*sin(x*.13-time*1.7));col=mix(col,vec3(.92,1.,1.),clamp(fo,0.,1.)*.8);col+=pow(max(0.,sin(x*.31+time*2.)*sin(py*.37-time*1.7)),12.)*.45*(1.-clamp(dp,0.,1.));gl_FragColor=vec4(col,clamp(a*.55+clamp(fo,0.,1.)*.4*a,0.,1.));}',['time','bgx']);
+'float fo=smoothstep(5.,0.,py-wave)*(.55+.45*sin(x*.45+time*3.)*sin(x*.13-time*1.7));col=mix(col,vec3(.92,1.,1.),clamp(fo,0.,1.)*.8);col+=pow(max(0.,sin(x*.31+time*2.)*sin(py*.37-time*1.7)),12.)*.45*(1.-clamp(dp,0.,1.));gl_FragColor=vec4(col,clamp(a*.55+clamp(fo,0.,1.)*.4*a,0.,1.));}',['time','bgx','botCol']);
 seaM.needAlphaBlending=()=>true;
 const sea=B.MeshBuilder.CreatePlane('sea',{width:660,height:400},sc);sea.position.set(W/2,-300,40);sea.material=seaM;
 /* materials */
@@ -46,14 +51,14 @@ function gradM(c,e){const key=[c.r,c.g,c.b].map(v=>v.toFixed(2)).join()+e;let m=
 /* 3D donuts, pooled (3 meshes each) */
 const pool=[];
 function make(){const root=new B.TransformNode('r',sc);
- const dough=B.MeshBuilder.CreateTorus('d',{diameter:17,thickness:7.5,tessellation:22},sc);dough.rotation.x=Math.PI/2;dough.material=doughM;dough.parent=root;
- const frost=B.MeshBuilder.CreateTorus('f',{diameter:16.5,thickness:5.6,tessellation:22},sc);frost.rotation.x=Math.PI/2;frost.scaling.y=.6;frost.position.z=-2.2;frost.material=frostM[0];frost.parent=root;
+ const dough=B.MeshBuilder.CreateTorus('d',{diameter:17,thickness:7.5,tessellation:32},sc);dough.rotation.x=Math.PI/2;dough.material=doughM;dough.parent=root;
+ const frost=B.MeshBuilder.CreateTorus('f',{diameter:16.5,thickness:5.6,tessellation:32},sc);frost.rotation.x=Math.PI/2;frost.scaling.y=.6;frost.position.z=-2.2;frost.material=frostM[0];frost.parent=root;
 
  root.setEnabled(false);return{root,frost}}
 /* drifting light motes */
 const dt=new B.DynamicTexture('dot',64,sc,false),cx=dt.getContext(),gr=cx.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=gr;cx.fillRect(0,0,64,64);dt.update();
-const ps=new B.ParticleSystem('motes',50,sc);ps.particleTexture=dt;ps.emitter=new B.Vector3(W+20,-H/2,10);ps.minEmitBox=new B.Vector3(0,-H/2,0);ps.maxEmitBox=new B.Vector3(0,H/2,0);
-ps.direction1=new B.Vector3(-1,.1,0);ps.direction2=new B.Vector3(-1,-.1,0);ps.minEmitPower=25;ps.maxEmitPower=70;ps.emitRate=5;ps.minLifeTime=6;ps.maxLifeTime=11;ps.minSize=1.5;ps.maxSize=4.5;
+const ps=new B.ParticleSystem('motes',mobile?34:72,sc);ps.particleTexture=dt;ps.emitter=new B.Vector3(W+20,-H/2,10);ps.minEmitBox=new B.Vector3(0,-H/2,0);ps.maxEmitBox=new B.Vector3(0,H/2,0);
+ps.direction1=new B.Vector3(-1,.1,0);ps.direction2=new B.Vector3(-1,-.1,0);ps.minEmitPower=25;ps.maxEmitPower=70;ps.emitRate=mobile?4:9;ps.minLifeTime=6;ps.maxLifeTime=11;ps.minSize=1.5;ps.maxSize=4.5;
 ps.color1=new B.Color4(1,1,.9,.5);ps.color2=new B.Color4(.8,.9,1,.4);ps.colorDead=new B.Color4(1,1,1,0);ps.blendMode=B.ParticleSystem.BLENDMODE_ONEONE;ps.start();
 /* 3D boosts */
 const hc=new Map(),hexC=h=>{let c=hc.get(h);if(!c){c=B.Color3.FromHexString(h);hc.set(h,c)}return c};
@@ -82,8 +87,8 @@ G.has=k=>HAS.has(k);G.whale3d=false;
 let lw=0,lh=0;
 G.update=p=>{if(!G.ready)return;try{
  cv.style.visibility='visible';
- if(cv.clientWidth!==lw||cv.clientHeight!==lh){lw=cv.clientWidth;lh=cv.clientHeight;eng.setHardwareScalingLevel(Math.max(1,lw/800));eng.resize()}
- seaM.setFloat('time',p.t);seaM.setFloat('bgx',p.bgx);sea.position.y=-(p.y0-8)-200;sea.setEnabled(p.y0<H+10);
+ if(cv.clientWidth!==lw||cv.clientHeight!==lh){lw=cv.clientWidth;lh=cv.clientHeight;eng.setHardwareScalingLevel(mobile?Math.max(1,window.devicePixelRatio||1):Math.max(.85,Math.min(1.5,(window.devicePixelRatio||1)*.85)));eng.resize()}
+ seaM.setFloat('time',p.t);seaM.setFloat('bgx',p.bgx);if(p.bot)seaM.setColor3('botCol',new B.Color3(p.bot[0],p.bot[1],p.bot[2]));sea.position.y=-(p.y0-8)-200;sea.setEnabled(p.y0<H+10);
  let u=0;for(const o of p.d){if(u>=pool.length){if(pool.length>=60)break;pool.push(make())}const d=pool[u++];d.root.setEnabled(true);d.root.scaling.set(.68,.68,.68);
   d.root.position.set(o.x,-(o.y+Math.sin(p.t*4+o.x*.05)*2.5+p.cam),0);d.root.rotation.set(Math.sin(p.t*1.1+o.x*.03)*.35,Math.sin(p.t*1.5+o.x*.05)*.6,0);const f=frostM[o.v||0];if(d.frost.material!==f)d.frost.material=f}
  for(let i=u;i<pool.length;i++)if(pool[i].root.isEnabled())pool[i].root.setEnabled(false);
