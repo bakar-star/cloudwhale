@@ -8,11 +8,15 @@
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#1b8fd1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cloud Whale">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
 <style>
 :root{--ink:#134d68;--pur:#8a2ee0;--pur2:#5b1fa8;--gold:#ffcf1f;--panel:#1f86d4;--panel2:#0b4f8a}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden;background:#0a4468}
+html,body{position:fixed;inset:0;height:100%;width:100%;margin:0;overflow:hidden;background:#0a4468}
 body{font-family:Fredoka,"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;font-weight:500;color:#fff;-webkit-tap-highlight-color:transparent}
 /* Always landscape: held upright, the whole stage is rotated 90deg (same approach as the game itself).
    Sizes use vmin (the short side), so the layout is the same in both orientations. */
