@@ -97,6 +97,18 @@ C.buy=(kind,id,price)=>run(async()=>{const u={coins:S.coins-price,last:(kind==='
   if(kind==='boost')u['ownedB/'+id]=true;else{u['owned/'+id]=true;u.skin=String(id)}
   try{await withRetry(()=>update(U,u));await sync()}catch(e){await refuse(e)}});
 C.equip=i=>run(async()=>{try{await withRetry(()=>update(U,{skin:String(i)}));await sync()}catch(e){await refuse(e)}});
+/* spend coins on a cosmetic (hats / trails): a plain coin decrease, always allowed by the rules */
+C.spend=price=>run(async()=>{const c=Math.max(0,S.coins-price);try{await withRetry(()=>update(U,{coins:c}));await sync()}catch(e){await refuse(e)}});
+/* meta progress (daily gift, missions, hats, trails, friends): best effort, never blocks coin/score saves */
+let xT=0,xLast='';
+C.saveX=x=>{const j=JSON.stringify(x);if(!U||j===xLast)return;clearTimeout(xT);xT=setTimeout(()=>run(async()=>{try{await update(U,{x:JSON.parse(j)});xLast=j}catch(e){console.info('cloud: meta progress kept on this device only (publish firebase/database.rules.json to sync it)',e&&e.code)}}).catch(()=>{}),1500)};
+/* leaderboards: scores/<uid> (all time) and weekly/<week>/<uid> */
+C.post=(best,wk,wb)=>run(async()=>{if(!S)return;const n=S.name,b=Math.min(best,S.best),w=Math.min(wb,S.best),u={['scores/'+U.key]:{n,b,t:serverTimestamp()}};if(wk&&w>0)u['weekly/'+wk+'/'+U.key]={n,b:w,t:serverTimestamp()};
+  try{await update(ref(db),u)}catch(e){console.info('cloud: leaderboard post refused (publish firebase/database.rules.json)',e&&e.code)}});
+C.top=async(path,n)=>{const s=await get(F.query(ref(db,path),F.orderByChild('b'),F.limitToLast(n||50)));const r=[];s.forEach(c=>{const v=c.val()||{};r.push({id:c.key,n:v.n||'?',b:v.b|0})});return r.sort((a,b)=>b.b-a.b)};
+C.uidOf=async name=>{const s=await get(ref(db,'usernames/'+String(name).toLowerCase()));return s.exists()?s.val():null};
+C.scoreOf=async uid=>{const s=await get(ref(db,'scores/'+uid));const v=s.val();return v?{id:uid,n:v.n,b:v.b|0}:null};
+C.me=()=>U?U.key:null;
 C.tutDone=()=>run(async()=>{if(S.tut)return;try{await withRetry(()=>update(U,{tut:true}));await sync()}catch(e){await refuse(e)}});
 
 try{
