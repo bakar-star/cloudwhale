@@ -17,6 +17,8 @@ What these rules add on top of the old ones:
 | `scores/<uid>` | All-time leaderboard `{n,b,t}`. `n` must be the player's username and `b` can't be higher than their saved best. |
 | `weekly/<YYYY-Www>/<uid>` | This week's leaderboard, same shape. |
 | `claimed/<uid>` | One username claim per account (written together with `usernames/<name>`). |
+| `presence/<uid>` | Live heartbeat for the dashboard. Now also carries `z` (current world: s/p/g/c/u) and `rk` (rank). |
+| `users`, `presence`, `rooms` | Readable by admins (the dashboard). Admins can also delete finished rooms. |
 
 If the rules aren't published, the game still works: coins, best, skins and boosts save as before. Meta progress stays on the device, and the leaderboard screen shows a note about the rules.
 

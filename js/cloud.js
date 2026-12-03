@@ -64,11 +64,11 @@ const startPresence=()=>{
   const beat=()=>{try{
     if(!U||Date.now()<pauseTo||document.visibilityState==='hidden'&&Date.now()-lastT<60000)return;
     const s=window.cwState?window.cwState():{st:'menu',d:0,c:0,mp:0,sk:'0',b:0,co:0};
-    const sig=[s.st,s.mp,Math.floor(s.d/50),s.b,s.co].join();
+    const sig=[s.st,s.mp,Math.floor(s.d/50),s.b,s.co,s.z,s.rk].join();
     if(sig===lastP&&Date.now()-lastT<20000)return;
     autosave(s);
     lastP=sig;lastT=Date.now();
-    set(R,{name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()}).then(()=>{pauseTo=0;warned=false}).catch(async e=>{pauseTo=Date.now()+60000;if(!isDenied(e))return;
+    set(R,Object.assign({name:S.name,st:ok.includes(s.st)?s.st:'menu',d:s.d,c:s.c,mp:s.mp,sk:s.sk,b:s.b|0,co:s.co|0,dev,t:serverTimestamp()},/^[spgcu]$/.test(s.z||'')?{z:s.z}:{},Number.isInteger(s.rk)&&s.rk>=0&&s.rk<1000?{rk:s.rk}:{})).then(()=>{pauseTo=0;warned=false}).catch(async e=>{pauseTo=Date.now()+60000;if(!isDenied(e))return;
       if(Date.now()-lastRe>300000){const r=await reauth('presence denied');if(r==='ok'){pauseTo=Date.now()+3000;return}}
       if(!warned){warned=true;console.warn('presence still refused after re-auth: this is the database RULES (retrying every 60s). Open pages/diagnose.html while signed in.',e&&e.code)}});
   }catch(_){}};
