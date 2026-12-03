@@ -22,7 +22,7 @@ const seaM=shader('cwsea','precision mediump float;varying vec2 vUV;uniform floa
 'void main(){float x=vUV.x*660.-10.,py=(1.-vUV.y)*400.;float wave=8.+sin(x*.03+time*2.+bgx*.008)*4.;float dp=(py-wave)/290.;'+
 'float a=smoothstep(0.,1.5,py-wave);vec3 col=mix(vec3(.10,.62,.77),vec3(.02,.16,.27),smoothstep(0.,1.,dp));'+
 'float cs=sin(x*.05+time)+sin(py*.07-time*1.3)+sin((x+py)*.04+time*.7);col+=pow(max(0.,cs/3.),3.)*(1.-clamp(dp,0.,1.))*.28*vec3(.6,1.,1.);'+
-'float fo=smoothstep(5.,0.,py-wave)*(.55+.45*sin(x*.45+time*3.)*sin(x*.13-time*1.7));col=mix(col,vec3(.92,1.,1.),clamp(fo,0.,1.)*.8);col+=pow(max(0.,sin(x*.31+time*2.)*sin(py*.37-time*1.7)),12.)*.45*(1.-clamp(dp,0.,1.));gl_FragColor=vec4(col,clamp(a*.55+clamp(fo,0.,1.)*.4*a,0.,1.));}',['time','bgx']);
+'float fo=smoothstep(5.,0.,py-wave)*(.55+.45*sin(x*.45+time*3.)*sin(x*.13-time*1.7));col=mix(col,vec3(.92,1.,1.),clamp(fo,0.,1.)*.8);gl_FragColor=vec4(col,clamp(a*.55+clamp(fo,0.,1.)*.4*a,0.,1.));}',['time','bgx']);
 seaM.needAlphaBlending=()=>true;
 const sea=B.MeshBuilder.CreatePlane('sea',{width:660,height:400},sc);sea.position.set(W/2,-300,40);sea.material=seaM;
 /* materials */
