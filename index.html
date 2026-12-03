@@ -1863,7 +1863,7 @@ if(toast.l>0&&st!=='shop'){g.globalAlpha=Math.min(1,toast.l*2);rr(W/2-130,H-84,2
 }
 try{document.fonts.load('700 20px Fredoka');document.fonts.load('400 20px "Luckiest Guy"')}catch(e){}
 /* read-only snapshot for the presence heartbeat in cloud.js (read by the separate dashboard site) */
-window.cwState=()=>({st:tut&&st==='play'?'tutorial':st,d:Math.max(0,Math.round(dist||0)),c:runCoins|0,mp:MP.on?1:0,sk:String(skin),b:best|0,co:coins|0});
+window.cwState=()=>{const al=whale?SEA-whale.y:0,play=st==='play'||st==='pause';return{st:tut&&st==='play'?'tutorial':st,d:Math.max(0,Math.round(dist||0)),c:runCoins|0,mp:MP.on?1:0,sk:String(skin),b:best|0,co:coins|0,z:!play?'s':under?'u':al>CANDY?'c':al>GROOVE?'g':al>STORM?'p':'s',rk:Mlvl()}};
 reset();cam=0;fit();window.focus();cv.focus();
 function loop(n){const dt=Math.max(0,Math.min(.033,(n-last)/1000));last=n;const n2=Math.max(1,Math.ceil(dt/(1/120)));for(let i=0;i<n2;i++)update(dt/n2);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);

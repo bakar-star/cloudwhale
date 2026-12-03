@@ -64,7 +64,7 @@ function Mprog(k,v,add){if(typeof tut!=='undefined'&&tut||typeof MP!=='undefined
   for(const m of X.m.list.slice()){if(m.k!==k)continue;const np=add?m.p+v:Math.max(m.p,v);if(np===m.p)continue;m.p=Math.min(np,m.n);ch=true;if(m.p>=m.n)Mdone(m)}
   if(ch&&!Mnote)Xsave()}
 function Mdone(m){const lv=Mlvl();coins+=m.r;X.m.xp=(X.m.xp|0)+1;X.m.list.splice(X.m.list.indexOf(m),1);
-  Mnote={s:MDEF[m.k].f(m.n),r:m.r,l:3.2,up:Mlvl()>lv?Mrank():''};Mfill();save();Xsave();sfx.jingle();Xvib([15,30,15])}
+  Mnote={s:MDEF[m.k].f(m.n),r:m.r,l:3.2,up:Mlvl()>lv?Mrank():''};Mfill();save();Xsave();cloudDo(c=>c.earn(coins,best));sfx.jingle();Xvib([15,30,15])}
 
 /* per-run counters (reset by the game's reset()) */
 let MR={don:0,coin:0,bounce:0,boost:0,close:0};

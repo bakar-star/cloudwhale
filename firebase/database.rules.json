@@ -77,7 +77,9 @@
     },
     "scores": {
       ".read": "auth != null",
-      ".indexOn": ["b"],
+      ".indexOn": [
+        "b"
+      ],
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['n','b','t'])",
@@ -98,7 +100,9 @@
     "weekly": {
       "$wk": {
         ".read": "auth != null",
-        ".indexOn": ["b"],
+        ".indexOn": [
+          "b"
+        ],
         "$uid": {
           ".write": "auth != null && auth.uid === $uid && $wk.matches(/^[0-9]{4}-W[0-9]{2}$/)",
           ".validate": "newData.hasChildren(['n','b','t'])",
@@ -122,17 +126,45 @@
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['name','st','t'])",
-        "name": { ".validate": "newData.isString() && newData.val().length <= 16" },
-        "st": { ".validate": "newData.isString() && newData.val().length <= 10" },
-        "d": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000" },
-        "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000" },
-        "mp": { ".validate": "newData.val() === 0 || newData.val() === 1" },
-        "sk": { ".validate": "newData.isString() && newData.val().length <= 3" },
-        "b": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000" },
-        "co": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000" },
-        "dev": { ".validate": "newData.val() === 'm' || newData.val() === 'd'" },
-        "t": { ".validate": "newData.val() === now" },
-        "$other": { ".validate": false }
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 16"
+        },
+        "st": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "d": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000"
+        },
+        "c": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000"
+        },
+        "mp": {
+          ".validate": "newData.val() === 0 || newData.val() === 1"
+        },
+        "sk": {
+          ".validate": "newData.isString() && newData.val().length <= 3"
+        },
+        "b": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000"
+        },
+        "co": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000"
+        },
+        "dev": {
+          ".validate": "newData.val() === 'm' || newData.val() === 'd'"
+        },
+        "t": {
+          ".validate": "newData.val() === now"
+        },
+        "z": {
+          ".validate": "newData.isString() && newData.val().matches(/^[spgcu]$/)"
+        },
+        "rk": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1000"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "rooms": {
@@ -141,14 +173,23 @@
         ".read": "auth != null",
         ".write": "auth != null && !data.exists()",
         "lobby": {
-          "$id": { ".write": "auth != null && auth.uid === $id" }
+          "$id": {
+            ".write": "auth != null && auth.uid === $id"
+          }
         },
         "players": {
-          "$id": { ".write": "auth != null && auth.uid === $id" }
+          "$id": {
+            ".write": "auth != null && auth.uid === $id"
+          }
         },
-        "meta": { ".write": "auth != null" },
-        "events": { ".write": "auth != null" }
-      }
+        "meta": {
+          ".write": "auth != null"
+        },
+        "events": {
+          ".write": "auth != null"
+        }
+      },
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
     }
   }
 }
