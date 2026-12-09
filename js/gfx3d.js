@@ -1,10 +1,10 @@
 /* Babylon.js layer for Cloud Whale: animated sea, 3D donuts, 3D boosts (power-up bubbles + rainbow donut), light motes.
-   Sky, clouds, whale (2D narwhal), hazards, HUD and menus are all the original 2D art. If anything fails the 2D art takes over. */
+   The game requires this 3D layer; there is no 2D fallback. */
 (function(){
 const G=window.GFX=window.GFX||{ready:false};
-if(/[?&]2d=1/.test(location.search)||!window.BABYLON){console.warn('gfx3d: Babylon.js not loaded, using 2D art');G.done=true;return}
+if(!window.BABYLON){console.error('gfx3d: Babylon.js failed to load');G.error='3D engine failed to load';G.done=true;return}
 const B=BABYLON,W=640,H=360,cv=document.getElementById('b');
-const fail=e=>{console.warn('gfx3d: falling back to 2D',e);G.ready=false;G.done=true;if(cv)cv.style.display='none'};
+const fail=e=>{console.error('gfx3d:',e);G.ready=false;G.error=String(e||'3D graphics unavailable');G.done=true;if(cv)cv.style.display='none'};
 try{
 const eng=new B.Engine(cv,false,{stencil:false,alpha:true,antialias:false,powerPreference:'high-performance'},false);
 cv.addEventListener('webglcontextlost',()=>fail('context lost'));

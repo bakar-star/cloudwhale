@@ -227,7 +227,7 @@ function XcosTap(p,list,key,ekey){for(let i=0;i<list.length;i++){const c=cubePos
 
 /* ---------- winter snow overlay (screen space) ---------- */
 function Xsnow(){if(!XWINTER)return;const al=SEA-(H/2-cam);const a=st==='menu'?1:1-ramp(al,2600,3300);if(a<=0)return;g.save();g.globalAlpha=.85*a;g.fillStyle='#fff';
-  for(let i=0;i<46;i++){const sp=18+(i%5)*7,x=(((i*97+Math.sin(t*.6+i)*18-bgx*.15)%W)+W)%W,y=(((i*53+t*sp)%(H+20))+H+20)%(H+20)-10,r=1+(i%3)*.7;g.beginPath();g.arc(x,y,r,0,7);g.fill()}g.restore()}
+  const n=typeof PERF!=='undefined'&&PERF.low?20:46;for(let i=0;i<n;i++){const sp=18+(i%5)*7,x=(((i*97+Math.sin(t*.6+i)*18-bgx*.15)%W)+W)%W,y=(((i*53+t*sp)%(H+20))+H+20)%(H+20)-10,r=1+(i%3)*.7;g.beginPath();g.arc(x,y,r,0,7);g.fill()}g.restore()}
 
 /* ---------- bosses: every 1,000m a boss chases you for 9s, firing orbs; survive to win ---------- */
 let XB=null,XnextBoss=1000;
@@ -238,7 +238,7 @@ function XbossTick(dt){
   if(B.t>=B.dur&&!B.won){B.won=1;bonus+=100;coins+=10;runCoins+=10;pop(whale.x,whale.y-40,'Boss beaten! +100','#ffd23f');burst(whale.x,whale.y,26,PAL(),180);sfx.star();Mprog('boss',1,1);Xvib([30,40,30])}
   if(B.t>B.dur+2.6)XB=null}
 function XbossDraw(){const B=XB;if(!B)return;g.save();g.translate(B.x,B.y);const fl=B.t<B.dur&&B.fire<.25;
-  if(B.k==='king'){g.save();g.shadowColor='rgba(20,0,40,.4)';g.shadowBlur=14;g.shadowOffsetY=8;g.beginPath();for(const[x,y,r]of[[-48,8,30],[-16,-14,38],[24,-8,34],[50,12,26],[0,18,34],[-30,20,28],[32,22,26]])g.moveTo(x+r,y),g.arc(x,y,r,0,7);g.fillStyle=lgr(0,-50,0,50,'#7a6a9a','#2e2448');g.fill();g.restore();
+  if(B.k==='king'){g.save();g.shadowColor='rgba(20,0,40,.4)';g.shadowBlur=typeof PERF!=='undefined'&&PERF.low?0:14;g.shadowOffsetY=8;g.beginPath();for(const[x,y,r]of[[-48,8,30],[-16,-14,38],[24,-8,34],[50,12,26],[0,18,34],[-30,20,28],[32,22,26]])g.moveTo(x+r,y),g.arc(x,y,r,0,7);g.fillStyle=lgr(0,-50,0,50,'#7a6a9a','#2e2448');g.fill();g.restore();
     g.strokeStyle='#1a1230';g.lineWidth=3;g.beginPath();for(const[x,y,r]of[[-48,8,30],[-16,-14,38],[24,-8,34],[50,12,26]])g.arc(x,y,r,Math.PI*1.05,Math.PI*1.95);g.stroke();
     g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.ellipse(-20,-34,22,8,-.2,0,7);g.fill();
     for(const ex of[-22,14]){g.fillStyle='#fff';g.beginPath();g.ellipse(ex,0,11,9,0,0,7);g.fill();g.fillStyle=fl?'#ff3a3a':'#e81a1a';g.beginPath();g.arc(ex-3,2,4.6,0,7);g.fill();g.strokeStyle='#1a1230';g.lineWidth=4;g.beginPath();g.moveTo(ex-13,-14+(ex<0?0:6));g.lineTo(ex+11,-14+(ex<0?6:0));g.stroke()}
